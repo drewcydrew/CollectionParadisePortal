@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book Clubs - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const themeKey = 'collection-paradise-theme';
+
+      const themeFromStorage = () => {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          if (saved === 'light' || saved === 'dark') {
+            return saved;
+          }
+        } catch (_error) {
+          // Ignore storage access issues and fall back to system preference.
+        }
+
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      };
+
+      document.documentElement.setAttribute('data-theme', themeFromStorage());
+
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-book-clubs');
+      }
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === themeKey && (event.newValue === 'light' || event.newValue === 'dark')) {
+          document.documentElement.setAttribute('data-theme', event.newValue);
+        }
+      });
+
+      window.addEventListener('message', (event) => {
+        const data = event.data;
+        if (data && data.type === 'theme-change' && (data.theme === 'light' || data.theme === 'dark')) {
+          document.documentElement.setAttribute('data-theme', data.theme);
+        }
+      });
+    })();
+  </script>
+  <style>
+    .embed-book-clubs body {
+      padding-bottom: 0;
+    }
+
+    .embed-book-clubs header,
+    .embed-book-clubs footer {
+      display: none;
+    }
+
+    .embed-book-clubs main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.25rem;
+    }
+    .embed-book-clubs .table-wrapper {
+      max-height: none;
+      overflow-x: auto;
+    }
+
+    .club-preferences-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+
+    .club-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      margin: 0.75rem 0;
+    }
+
+    .page-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin-bottom: 0.35rem;
+    }
+
+    .page-title-row h2 {
+      margin: 0;
+    }
+
+    .info-mini-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      border: 1px solid var(--border-primary);
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .info-mini-btn:hover {
+      border-color: var(--primary-color, #2563eb);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+    }
+
+    .bc-help-overlay[hidden] {
+      display: none;
+    }
+
+    .bc-help-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      background: rgba(0, 0, 0, 0.52);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .bc-help-dialog {
+      width: min(760px, 100%);
+      max-height: 88vh;
+      overflow: auto;
+      border: 1px solid var(--border-primary);
+      border-radius: 10px;
+      background: var(--bg-secondary);
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.35);
+      padding: 0.95rem 1rem;
+    }
+
+    .club-add-dialog {
+      width: min(850px, 100%);
+    }
+
+    .club-add-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.75rem;
+      margin: 0.75rem 0;
+    }
+
+    .club-add-fields label,
+    .club-add-preference-row label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      color: var(--text-secondary);
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .club-add-fields input,
+    .club-add-fields select,
+    .club-add-preference-row select {
+      min-width: 0;
+      padding: 0.45rem 0.6rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font: inherit;
+    }
+
+    .club-add-pref-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.55rem;
+      max-height: 38vh;
+      overflow: auto;
+      padding: 0.1rem;
+    }
+
+    .club-add-summary {
+      margin: 0.5rem 0;
+      color: var(--text-secondary);
+      font-size: 0.86rem;
+    }
+
+    .club-add-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.6rem;
+      margin-top: 0.9rem;
+    }
+
+    .bc-help-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.8rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .bc-help-header h4 {
+      margin: 0;
+      color: var(--text-primary);
+      font-size: 1rem;
+    }
+
+    .bc-help-close {
+      border: 1px solid var(--border-primary);
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border-radius: 6px;
+      font-size: 0.84rem;
+      padding: 0.34rem 0.6rem;
+      cursor: pointer;
+    }
+
+    .bc-help-body {
+      color: var(--text-secondary);
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+
+    .bc-help-body h5 {
+      margin: 0.8rem 0 0.35rem 0;
+      color: var(--text-primary);
+      font-size: 0.89rem;
+    }
+
+    .bc-help-body ul {
+      margin: 0.3rem 0 0.55rem 1rem;
+      padding: 0;
+    }
+
+    .bc-help-body li {
+      margin-bottom: 0.22rem;
+    }
+
+    .club-toolbar input,
+    .club-toolbar select {
+      padding: 0.45rem 0.7rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-size: 0.9rem;
+    }
+
+    .preference-input {
+      width: 70px;
+      padding: 0.4rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      text-align: center;
+      position: relative;
+      z-index: 2;
+      letter-spacing: 0.01em;
+      text-shadow: 0 0 0.4px rgba(0, 0, 0, 0.12);
+    }
+
+    .preference-input.invalid {
+      border: 2px solid var(--error-color, #ef4444);
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    .preference-cell {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 88px;
+      min-height: 36px;
+      border-radius: 6px;
+      padding: 0.15rem;
+      transition: background-color 120ms ease;
+    }
+
+    .preference-cell.assigned {
+      box-shadow: inset 0 0 0 2px rgba(16, 185, 129, 0.45);
+    }
+
+    .assignment-tick {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #10b981;
+      color: #ffffff;
+      font-size: 0.72rem;
+      line-height: 18px;
+      text-align: center;
+      font-weight: 700;
+      z-index: 3;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      pointer-events: none;
+    }
+
+    .matrix-table {
+      width: max-content;
+      min-width: 100%;
+      border-collapse: collapse;
+      background: var(--bg-secondary);
+    }
+
+    .matrix-scroll-hint {
+      margin: 0 0 0.45rem;
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+    }
+
+    .matrix-table-scroll:focus-visible {
+      outline: 2px solid var(--primary-color, #2563eb);
+      outline-offset: 2px;
+    }
+
+    .matrix-table th,
+    .matrix-table td {
+      border: 1px solid var(--border-primary);
+      padding: 0.5rem;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+
+    .matrix-table th:first-child,
+    .matrix-table td:first-child {
+      text-align: left;
+      min-width: 220px;
+      font-weight: 600;
+    }
+
+    .matrix-table th {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .preferences-table-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .preferences-table-header h4 {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .preferences-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      margin-bottom: 0.55rem;
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+    }
+
+    .legend-bar {
+      width: 180px;
+      height: 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-primary);
+      background: linear-gradient(
+        90deg,
+        hsl(120 55% 90%) 0%,
+        hsl(90 60% 82%) 20%,
+        hsl(60 70% 74%) 40%,
+        hsl(35 78% 66%) 60%,
+        hsl(15 78% 58%) 80%,
+        hsl(0 72% 44%) 100%
+      );
+    }
+
+    .legend-tick {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: #10b981;
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 700;
+      margin-right: 0.3rem;
+    }
+
+    .preferences-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .preferences-actions .action-btn {
+      padding: 0.35rem 0.7rem;
+      font-size: 0.82rem;
+    }
+
+    .matrix-add-cell {
+      text-align: center;
+      min-width: 88px;
+    }
+
+    .matrix-inline-input {
+      width: 100%;
+      min-width: 86px;
+      padding: 0.35rem 0.5rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-size: 0.85rem;
+    }
+
+    .matrix-inline-input:focus {
+      outline: none;
+      border-color: var(--primary-color, #2563eb);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+    }
+
+    .matrix-add-input {
+      border-style: dashed;
+      text-align: center;
+      background: color-mix(in srgb, var(--bg-secondary) 88%, var(--bg-tertiary));
+    }
+
+    .matrix-add-input::placeholder {
+      color: var(--text-secondary);
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border: 1px solid var(--border-primary);
+      border-radius: 999px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-tertiary);
+    }
+
+    .matrix-club-head {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .matrix-club-name {
+      font-weight: 600;
+      cursor: text;
+    }
+
+    .matrix-delete-btn {
+      width: 22px;
+      height: 22px;
+      border: 1px solid var(--border-primary);
+      border-radius: 999px;
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 0.85rem;
+      line-height: 1;
+      padding: 0;
+    }
+
+    .matrix-delete-btn:hover {
+      background: rgba(239, 68, 68, 0.08);
+      color: var(--error-color, #ef4444);
+      border-color: var(--error-color, #ef4444);
+    }
+
+    .matrix-title-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-width: 200px;
+    }
+
+    .matrix-title-name {
+      cursor: text;
+      overflow-wrap: anywhere;
+    }
+
+    .matrix-title-delete {
+      width: 20px;
+      height: 20px;
+      border: 1px solid var(--border-primary);
+      border-radius: 999px;
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 0.78rem;
+      line-height: 1;
+      padding: 0;
+      flex: 0 0 auto;
+    }
+
+    .matrix-title-delete:hover {
+      background: rgba(239, 68, 68, 0.08);
+      color: var(--error-color, #ef4444);
+      border-color: var(--error-color, #ef4444);
+    }
+
+    .assignment-columns {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 0.9rem;
+      margin-top: 0.9rem;
+    }
+
+    .assignment-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-primary);
+      border-radius: 6px;
+      padding: 0.75rem;
+    }
+
+    .assignment-card h4 {
+      margin: 0 0 0.5rem 0;
+      color: var(--text-primary);
+      font-size: 0.95rem;
+    }
+
+    .assignment-fairness {
+      margin: 0 0 0.55rem 0;
+      color: var(--text-secondary);
+      font-size: 0.84rem;
+    }
+
+    .assignment-card ul {
+      margin: 0;
+      padding-left: 1rem;
+    }
+
+    .assignment-card li {
+      margin-bottom: 0.35rem;
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+    }
+
+    .assignment-unfilled {
+      margin-top: 0.6rem;
+      padding-top: 0.5rem;
+      border-top: 1px solid var(--border-primary);
+      color: var(--error-color, #b45309);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .score-pill {
+      display: inline-block;
+      margin-left: 0.4rem;
+      padding: 0.08rem 0.4rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-primary);
+    }
+
+    .status-inline {
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      margin-top: 0.35rem;
+    }
+
+    .calendar-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin: 0.75rem 0;
+    }
+
+    .calendar-month-label {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .assignment-calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 0.45rem;
+    }
+
+    .calendar-weekday {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      text-align: center;
+      padding: 0.2rem 0;
+    }
+
+    .calendar-day {
+      min-height: 180px;
+      border: 1px solid var(--border-primary);
+      border-radius: 6px;
+      padding: 0.35rem;
+      background: var(--bg-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      overflow: visible;
+    }
+
+    .calendar-day.other-month {
+      opacity: 0.4;
+    }
+
+    .calendar-day-number {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .calendar-entry {
+      font-size: 0.72rem;
+      border-radius: 4px;
+      padding: 0.15rem 0.25rem;
+      color: #ffffff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .plan-calendar-toolbar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+      margin-top: 1rem;
+    }
+
+    .plan-calendar-toolbar h4 {
+      margin: 0;
+    }
+
+    .plan-calendar-toolbar p {
+      margin: 0.25rem 0 0;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+    }
+
+    .plan-calendar-sort {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin-top: 0.6rem;
+    }
+
+    .plan-add-club-form {
+      display: flex;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .plan-add-club-form label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      color: var(--text-secondary);
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .plan-add-club-form input {
+      min-width: 180px;
+      padding: 0.45rem 0.6rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font: inherit;
+    }
+
+    .plan-calendar-scroll {
+      overflow-x: auto;
+      margin-top: 0.6rem;
+    }
+
+    details.results-section > summary {
+      cursor: pointer;
+      font-size: 1.17em;
+      font-weight: bold;
+    }
+
+    details.results-section > summary h3 {
+      display: inline;
+      font-size: inherit;
+    }
+
+    #loadMorePlanClubsBtn {
+      margin-top: 0.75rem;
+    }
+
+    #loadMorePlanClubsBtn[hidden] {
+      display: none;
+    }
+
+    .plan-calendar-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      width: max-content;
+      min-width: 100%;
+    }
+
+    .plan-calendar-row {
+      display: grid;
+      grid-template-columns: 180px auto;
+      gap: 0.7rem;
+      align-items: start;
+      border: 1px solid var(--border-primary);
+      border-radius: 6px;
+      background: var(--bg-secondary);
+      padding: 0.55rem;
+    }
+
+    .plan-calendar-months {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 180px;
+      gap: 0.7rem;
+    }
+
+    .plan-calendar-card {
+      min-width: 0;
+    }
+
+    .plan-calendar-cell {
+      width: 100%;
+      min-height: 275px;
+      align-items: stretch;
+      text-align: left;
+      color: var(--text-primary);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .plan-calendar-cell:hover {
+      border-color: var(--primary-color, #2563eb);
+    }
+
+    .plan-calendar-content {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+
+    .plan-calendar-title-row {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+
+    .plan-calendar-cover {
+      width: 100%;
+      aspect-ratio: 2 / 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px dashed var(--border-primary);
+      border-radius: 3px;
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+      font-size: 0.7rem;
+    }
+
+    .plan-calendar-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .plan-calendar-titles {
+      display: flex;
+      flex: 1;
+      min-width: 0;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .plan-calendar-titles .compact-day-label {
+      display: block;
+      overflow-wrap: anywhere;
+    }
+
+    .plan-calendar-conflict {
+      color: var(--error-color, #b91c1c);
+      font-size: 0.78rem;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .plan-calendar-edit-hint {
+      color: var(--text-secondary);
+      font-size: 0.75rem;
+    }
+
+    .plan-calendar-editor {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      margin-top: 0.5rem;
+    }
+
+    .plan-calendar-editor select {
+      width: 100%;
+      min-width: 0;
+      padding: 0.4rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 0.82rem;
+    }
+
+    .plan-calendar-editor-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .plan-calendar-editor-actions .action-btn {
+      padding: 0.35rem 0.55rem;
+      font-size: 0.8rem;
+    }
+
+    .plan-calendar-cell:focus-visible,
+    .plan-calendar-editor select:focus-visible,
+    .plan-add-club-form input:focus-visible {
+      outline: 2px solid var(--primary-color, #2563eb);
+      outline-offset: 1px;
+    }
+
+    .compact-interrogation-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin-top: 0.8rem;
+    }
+
+    .compact-entity-row {
+      display: grid;
+      grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
+      gap: 0.7rem;
+      align-items: start;
+      border: 1px solid var(--border-primary);
+      border-radius: 6px;
+      background: var(--bg-secondary);
+      padding: 0.55rem;
+    }
+
+    .compact-entity-title {
+      margin: 0;
+      color: var(--text-primary);
+      font-size: 0.92rem;
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    .compact-entity-months {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(270px, 310px);
+      gap: 0.7rem;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding-bottom: 0.2rem;
+    }
+
+    .compact-month-card {
+      border: 1px solid var(--border-primary);
+      border-radius: 6px;
+      background: var(--bg-secondary);
+      padding: 0.58rem;
+      display: flex;
+      flex-direction: column;
+      min-height: 180px;
+    }
+
+    .compact-month-title {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 0.5rem;
+      text-align: center;
+    }
+
+    .compact-month-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 0.18rem;
+    }
+
+    .compact-weekday {
+      font-size: 0.62rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      text-align: center;
+      font-weight: 700;
+      line-height: 1.1;
+      padding-bottom: 0.1rem;
+    }
+
+    .compact-day {
+      min-height: 118px;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-secondary);
+      padding: 0.45rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 0.36rem;
+      overflow: hidden;
+      position: relative;
+      transition: border-color 120ms ease, box-shadow 120ms ease;
+    }
+
+    .compact-day.other-month,
+    .compact-day.outside-range {
+      opacity: 0.35;
+    }
+
+    .compact-day-number {
+      font-size: 0.62rem;
+      line-height: 1;
+      color: var(--text-primary);
+      font-weight: 700;
+      text-align: right;
+    }
+
+    .compact-day-label {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #ffffff;
+      border-radius: 3px;
+      padding: 0.24rem 0.38rem;
+      overflow: hidden;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      -webkit-box-orient: vertical;
+      word-break: break-word;
+    }
+
+    .compact-day-priority {
+      align-self: flex-start;
+      font-size: 0.74rem;
+      font-weight: 700;
+      line-height: 1.2;
+      border-radius: 999px;
+      padding: 0.16rem 0.42rem;
+      background: color-mix(in srgb, var(--bg-tertiary) 74%, #000000 26%);
+      color: var(--text-primary);
+      border: 1px solid var(--border-primary);
+    }
+
+    .compact-day.has-entry {
+      cursor: help;
+    }
+
+    .compact-day.has-cooldown {
+      cursor: help;
+    }
+
+    .compact-day.has-entry:hover,
+    .compact-day.has-cooldown:hover {
+      border-color: var(--primary-color, #2563eb);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+      z-index: 2;
+    }
+
+    .compact-day.has-entry:hover::after,
+    .compact-day.has-cooldown:hover::after {
+      content: attr(data-hover-text);
+      position: absolute;
+      left: 50%;
+      top: calc(100% + 6px);
+      transform: translateX(-50%);
+      min-width: 180px;
+      max-width: 260px;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-primary);
+      border-radius: 6px;
+      padding: 0.45rem 0.5rem;
+      font-size: 0.72rem;
+      line-height: 1.3;
+      white-space: normal;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    .compact-day-cooldown {
+      width: 100%;
+      min-height: 9px;
+      border-radius: 3px;
+      border: 1px dashed rgba(120, 120, 120, 0.85);
+      background: repeating-linear-gradient(
+        45deg,
+        rgba(120, 120, 120, 0.42) 0,
+        rgba(120, 120, 120, 0.42) 3px,
+        rgba(120, 120, 120, 0.2) 3px,
+        rgba(120, 120, 120, 0.2) 6px
+      );
+    }
+
+    @media (max-width: 700px) {
+      .club-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .club-toolbar .action-btn {
+        width: 100%;
+      }
+
+      .compact-entity-row {
+        grid-template-columns: 1fr;
+      }
+
+      .compact-entity-months {
+        grid-auto-columns: minmax(240px, 240px);
+      }
+
+      .compact-day {
+        min-height: 104px;
+      }
+
+      .compact-day-label {
+        font-size: 0.84rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Book Clubs</h1>
+    <nav class="nav-primary">
+      <button id="mainMenuBtn" class="nav-btn">Back to Main</button>
+      <button id="themeToggleBtn" class="nav-btn theme-toggle" type="button" aria-label="Toggle dark mode" aria-pressed="false">
+        <span class="theme-toggle-icon" aria-hidden="true">🌙</span>
+        <span class="theme-toggle-label">Dark</span>
+      </button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active">
+      <div class="page-title-row">
+        <h2>Book Clubs Demo Assignment</h2>
+      </div>
+
+      <div class="stats-container">
+        <div class="stat-box">
+          <h3>Clubs</h3>
+          <div id="bcClubCount" class="stat-value">0</div>
+        </div>
+        <div class="stat-box">
+          <h3>Available Titles</h3>
+          <div id="bcTitleCount" class="stat-value">0</div>
+        </div>
+        <div class="stat-box">
+          <h3>Books Per Club</h3>
+          <div id="bcTargetCount" class="stat-value">10</div>
+        </div>
+        <div class="stat-box">
+          <h3>Plan Date Range</h3>
+          <div id="bcPlanDateRange" class="stat-value">No schedule</div>
+        </div>
+      </div>
+
+      <div class="results-section">
+        <div class="page-title-row">
+          <h3>Plan</h3>
+          <button id="planInfoBtn" class="info-mini-btn" type="button" aria-haspopup="dialog" aria-controls="planHelpOverlay" aria-label="Open Plan help">i</button>
+        </div>
+        <div id="planHelpOverlay" class="bc-help-overlay" hidden>
+          <div class="bc-help-dialog" role="dialog" aria-modal="true" aria-labelledby="planHelpTitle">
+            <div class="bc-help-header">
+              <h4 id="planHelpTitle">Plan Tips</h4>
+              <button id="planHelpCloseBtn" class="bc-help-close" type="button">Close</button>
+            </div>
+            <div class="bc-help-body">
+              <ul>
+                <li>Set a plan name and optional description before saving.</li>
+                <li>Use Save Plan to create or update the current plan record.</li>
+                <li>Use New Plan to clear the current plan identity and start a fresh version.</li>
+                <li>Select a saved plan and choose Load Plan to restore titles, clubs, preferences, and results.</li>
+<<<<<<< HEAD
+                <li>Use Add Club to In-Progress Plan to add a club without changing existing assignment dates.</li>
+                <li>Assign Books rebuilds the full schedule; use it only when you intend to recalculate every club.</li>
+=======
+                <li>Use the schedule calendar to add clubs. Select a month card to change or clear its title.</li>
+                <li>A book assigned to another club in the same month is unavailable. Existing conflicts are marked for manual resolution; cooldowns do not restrict manual edits.</li>
+                <li>Cover images use the best available title match and may show another edition. Unavailable covers are marked in the calendar.</li>
+                <li>Use Print Schedule to print the complete plan or save it as a PDF, including unsaved calendar edits.</li>
+                <li>Save Plan stores your calendar edits. Rule-based assignment is available below the preferences.</li>
+                <li>Use List clubs alphabetically to change the calendar display order without changing the saved plan.</li>
+                <li>Large schedules load clubs as you scroll; use Load more clubs if needed. Open the sections below the calendar to view preferences and other results.</li>
+                <li>Rebuild Schedule replaces the entire schedule, including manual calendar edits.</li>
+>>>>>>> dev-server
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="club-toolbar">
+          <label for="planNameInput">Plan name</label>
+          <input id="planNameInput" type="text" placeholder="My reading plan">
+          <label for="planDescriptionInput">Description</label>
+          <input id="planDescriptionInput" type="text" placeholder="Optional notes">
+          <button id="newPlanBtn" class="action-btn secondary">New Plan</button>
+          <button id="savePlanBtn" class="action-btn">Save Plan</button>
+          <button id="loadPlanBtn" class="action-btn secondary">Load Plan</button>
+          <button id="addClubToPlanBtn" class="action-btn secondary" type="button" aria-haspopup="dialog" aria-controls="addClubToPlanOverlay" aria-expanded="false" disabled title="Load and assign a saved plan first">Add Club to In-Progress Plan</button>
+          <select id="savedPlansSelect" style="min-width: 220px;"></select>
+        </div>
+<<<<<<< HEAD
+        <div id="planStatus" class="status-inline"></div>
+        <div id="addClubToPlanOverlay" class="bc-help-overlay" hidden>
+          <div class="bc-help-dialog club-add-dialog" role="dialog" aria-modal="true" aria-labelledby="addClubToPlanTitle" aria-describedby="addClubToPlanDescription">
+            <div class="bc-help-header">
+              <h4 id="addClubToPlanTitle">Add Club to In-Progress Plan</h4>
+              <button id="addClubToPlanCloseBtn" class="bc-help-close" type="button">Close</button>
+            </div>
+            <div id="addClubToPlanDescription" class="bc-help-body">
+              Existing assignments, including future dates, will stay unchanged. Choose a start month and rank books that are still schedulable after that point.
+            </div>
+            <div class="club-add-fields">
+              <label for="newPlanClubName">New club name
+                <input id="newPlanClubName" type="text" maxlength="80" autocomplete="off">
+              </label>
+              <label for="newPlanClubStartMonth">Start month
+                <select id="newPlanClubStartMonth"></select>
+              </label>
+            </div>
+            <div id="newPlanClubSummary" class="club-add-summary" aria-live="polite"></div>
+            <div id="newPlanClubPreferences" class="club-add-pref-list"></div>
+            <div id="newPlanClubError" class="status-inline" role="alert"></div>
+            <div class="club-add-actions">
+              <button id="addClubToPlanCancelBtn" class="action-btn secondary" type="button">Cancel</button>
+              <button id="addClubToPlanSubmitBtn" class="action-btn" type="button">Add Club and Assign Books</button>
+            </div>
+          </div>
+        </div>
+=======
+        <div id="planStatus" class="status-inline" role="status" aria-live="polite"></div>
+        <div class="plan-calendar-toolbar">
+          <div>
+            <h4>Schedule Calendar</h4>
+            <p>Select a month card to change its title. A title cannot be assigned to two clubs in the same month.</p>
+            <button id="printPlanScheduleBtn" class="action-btn secondary" type="button">Print Schedule (Save as PDF)</button>
+          </div>
+          <form id="planAddClubForm" class="plan-add-club-form">
+            <label for="planNewClubName">Add club
+              <input id="planNewClubName" type="text" maxlength="80" autocomplete="off" required>
+            </label>
+            <button id="planAddClubBtn" class="action-btn secondary" type="submit" disabled title="Rebuild the schedule first">Add Club</button>
+          </form>
+        </div>
+        <label class="plan-calendar-sort" for="planClubsAlphabetical">
+          <input id="planClubsAlphabetical" type="checkbox">
+          List clubs alphabetically
+        </label>
+        <div id="planCalendarStatus" class="status-inline" aria-live="polite"></div>
+        <div class="plan-calendar-scroll" tabindex="0" aria-label="Scrollable plan schedule calendar">
+          <div id="planScheduleCalendar" class="plan-calendar-grid"></div>
+        </div>
+        <button id="loadMorePlanClubsBtn" class="action-btn secondary" type="button" hidden>Load more clubs</button>
+>>>>>>> dev-server
+      </div>
+
+      <details class="results-section" id="preferencesSection">
+        <summary><h3>Preferences</h3></summary>
+        <div class="page-title-row">
+          <button id="preferencesInfoBtn" class="info-mini-btn" type="button" aria-haspopup="dialog" aria-controls="preferencesHelpOverlay" aria-label="Open Preferences help">i</button>
+        </div>
+        <div id="preferencesHelpOverlay" class="bc-help-overlay" hidden>
+          <div class="bc-help-dialog" role="dialog" aria-modal="true" aria-labelledby="preferencesHelpTitle">
+            <div class="bc-help-header">
+              <h4 id="preferencesHelpTitle">Preferences Tips</h4>
+              <button id="preferencesHelpCloseBtn" class="bc-help-close" type="button">Close</button>
+            </div>
+            <div class="bc-help-body">
+              <ul>
+                <li>Use lower numbers for stronger preferences (1 is highest).</li>
+                <li>Set Preference qty to define the ranked range in the matrix.</li>
+                <li>Each club should avoid duplicate rank numbers for clearer outcomes.</li>
+                <li>Use Export Preferences CSV and Import Preferences CSV to move preference matrices between files.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="club-toolbar">
+          <label for="preferenceQtyInput">Preference qty</label>
+          <input id="preferenceQtyInput" type="number" min="1" max="50" value="16">
+          <button id="seedSampleBtn" class="action-btn secondary">Seed Sample Preferences</button>
+          <button id="clearAllBtn" class="action-btn secondary">Clear All Preferences</button>
+          <button id="exportPreferencesCsvBtn" class="action-btn secondary">Export Preferences CSV</button>
+          <button id="importPreferencesCsvBtn" class="action-btn secondary">Import Preferences CSV</button>
+          <input id="preferencesCsvInput" type="file" accept=".csv,text/csv" style="display:none;">
+        </div>
+        <div id="preferencesStatus" class="status-inline"></div>
+
+        <div class="preferences-table-header">
+          <h4>
+            Edit each cell directly:
+            <span id="preferenceRangeMin">1</span> is highest preference,
+            <span id="preferenceRangeMax">16</span> is lowest.
+          </h4>
+        </div>
+
+        <div class="preferences-legend">
+          <span>Priority scale:</span>
+          <span id="legendRangeMin">1</span>
+          <span class="legend-bar" aria-hidden="true"></span>
+          <span id="legendRangeMax">16</span>
+          <span><span class="legend-tick">✓</span>Assigned</span>
+        </div>
+
+        <p id="preferencesScrollHint" class="matrix-scroll-hint">Use Shift+scroll, a horizontal trackpad gesture, or the scrollbar to view all clubs.</p>
+        <div class="table-wrapper matrix-table-scroll" role="region" aria-label="Preferences matrix" aria-describedby="preferencesScrollHint" tabindex="0">
+          <table class="matrix-table">
+            <thead>
+              <tr id="preferencesHeadRow">
+                <th>Title</th>
+              </tr>
+            </thead>
+            <tbody id="preferencesBody"></tbody>
+          </table>
+        </div>
+      </details>
+
+      <div class="results-section">
+        <div class="page-title-row">
+          <h3>Rule-Based Assignment</h3>
+          <button id="assignmentsInfoBtn" class="info-mini-btn" type="button" aria-haspopup="dialog" aria-controls="assignmentsHelpOverlay" aria-label="Open Assignments help">i</button>
+        </div>
+        <div id="assignmentsHelpOverlay" class="bc-help-overlay" hidden>
+          <div class="bc-help-dialog" role="dialog" aria-modal="true" aria-labelledby="assignmentsHelpTitle">
+            <div class="bc-help-header">
+              <h4 id="assignmentsHelpTitle">Assignments Rules</h4>
+              <button id="assignmentsHelpCloseBtn" class="bc-help-close" type="button">Close</button>
+            </div>
+            <div class="bc-help-body">
+              <ul>
+                <li>Books per club sets how many titles each club will receive.</li>
+                <li>Months per book controls the duration of each reading period.</li>
+                <li>Reassignment months adds a cooldown before the same title can be assigned to another club.</li>
+                <li>Rebuild Schedule runs the full scheduling algorithm and replaces all current assignments, including manual calendar edits.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="club-toolbar">
+          <label for="booksPerClubInput">Books per club</label>
+          <input id="booksPerClubInput" type="number" min="1" max="16" value="10">
+          <label for="monthsPerBookInput">Months per book</label>
+          <input id="monthsPerBookInput" type="number" min="1" max="24" value="1">
+          <label for="reassignmentMonthsInput">Reassignment months</label>
+          <input id="reassignmentMonthsInput" type="number" min="0" max="24" value="0">
+          <label for="assignmentStartMonthInput">Start month</label>
+          <input id="assignmentStartMonthInput" type="month">
+          <button id="runAssignBtn" class="action-btn">Rebuild Schedule</button>
+          <button id="exportAssignmentsCsvBtn" class="action-btn secondary">Download Assignments CSV</button>
+          <button id="exportAssignmentsUnpivotedCsvBtn" class="action-btn secondary">Download Unpivoted Assignments CSV</button>
+          <button id="printAssignmentsCalendarBtn" class="action-btn secondary">Print Assignments Calendar (Save as PDF)</button>
+          <button id="importAssignmentsCsvBtn" class="action-btn secondary">Import Assignments CSV</button>
+          <input id="assignmentsCsvInput" type="file" accept=".csv,text/csv" style="display:none;">
+        </div>
+        <div id="bcGlobalStatus" class="status-inline"></div>
+      </div>
+
+      <details class="results-section" id="assignmentCardsSection">
+        <summary><h3>Assignments By Club</h3></summary>
+        <div class="page-title-row">
+          <button id="assignmentCardsInfoBtn" class="info-mini-btn" type="button" aria-haspopup="dialog" aria-controls="assignmentCardsHelpOverlay" aria-label="Open Assignments By Club help">i</button>
+        </div>
+        <div id="assignmentCardsHelpOverlay" class="bc-help-overlay" hidden>
+          <div class="bc-help-dialog" role="dialog" aria-modal="true" aria-labelledby="assignmentCardsHelpTitle">
+            <div class="bc-help-header">
+              <h4 id="assignmentCardsHelpTitle">Assignments By Club Tips</h4>
+              <button id="assignmentCardsHelpCloseBtn" class="bc-help-close" type="button">Close</button>
+            </div>
+            <div class="bc-help-body">
+              <ul>
+                <li>Each card lists one club's assigned sequence across all periods.</li>
+                <li>Points increase when a club receives higher-priority ranked picks.</li>
+                <li>Fairness score is a normalized percentage based on ranked points vs maximum possible points.</li>
+                <li>The algorithm first allocates title sets, then places titles into conflict-safe positions.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div id="assignmentCards" class="assignment-columns"></div>
+      </details>
+
+      <details class="results-section" id="compactSection">
+        <summary><h3>Compact Interrogation Calendar</h3></summary>
+        <div class="page-title-row">
+          <button id="compactInfoBtn" class="info-mini-btn" type="button" aria-haspopup="dialog" aria-controls="compactHelpOverlay" aria-label="Open Compact Interrogation help">i</button>
+        </div>
+        <div id="compactHelpOverlay" class="bc-help-overlay" hidden>
+          <div class="bc-help-dialog" role="dialog" aria-modal="true" aria-labelledby="compactHelpTitle">
+            <div class="bc-help-header">
+              <h4 id="compactHelpTitle">Compact Interrogation Tips</h4>
+              <button id="compactHelpCloseBtn" class="bc-help-close" type="button">Close</button>
+            </div>
+            <div class="bc-help-body">
+              <ul>
+                <li>Use View by Book to render one compact calendar set per assigned title.</li>
+                <li>Use View by Club to render one compact calendar set per club.</li>
+                <li>Only books with assignments are shown in Book mode.</li>
+                <li>When reassignment cooldown is enabled, striped markers indicate unavailable months.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="status-inline">Choose Book or Club to render month-by-month compact calendars for every item in that mode.</div>
+        <div class="club-toolbar">
+          <label for="compactFilterMode">View by</label>
+          <select id="compactFilterMode">
+            <option value="title">Book</option>
+            <option value="club">Club</option>
+          </select>
+        </div>
+        <div id="compactInterrogationInfo" class="status-inline">Run assignment to render compact calendars by book or club.</div>
+        <div id="compactInterrogationGrid" class="compact-interrogation-grid"></div>
+      </details>
+    </div>
+  </main>
+
+  <script>
+    (function() {
+      const themeKey = 'collection-paradise-theme';
+
+      function applyTheme(theme) {
+        const normalizedTheme = theme === 'dark' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', normalizedTheme);
+
+        const themeToggleBtn = document.getElementById('themeToggleBtn');
+        if (!themeToggleBtn) {
+          return;
+        }
+
+        const icon = themeToggleBtn.querySelector('.theme-toggle-icon');
+        const label = themeToggleBtn.querySelector('.theme-toggle-label');
+        const isDark = normalizedTheme === 'dark';
+
+        themeToggleBtn.setAttribute('aria-pressed', String(isDark));
+        themeToggleBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+
+        if (icon) {
+          icon.textContent = isDark ? '☀️' : '🌙';
+        }
+
+        if (label) {
+          label.textContent = isDark ? 'Light' : 'Dark';
+        }
+      }
+
+      const themeToggleBtn = document.getElementById('themeToggleBtn');
+      if (themeToggleBtn) {
+        themeToggleBtn.addEventListener('click', function() {
+          const currentTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+          const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
+
+          try {
+            localStorage.setItem(themeKey, nextTheme);
+          } catch (_error) {
+            console.warn('Unable to save theme preference:', _error);
+          }
+
+          applyTheme(nextTheme);
+          window.parent.postMessage({ type: 'theme-change', theme: nextTheme }, '*');
+        });
+      }
+
+      const activeTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      applyTheme(activeTheme);
+    })();
+  </script>
+  <script src="/book-clubs.js"></script>
+</body>
+</html>

@@ -1,0 +1,637 @@
+
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <title>Grubby</title>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>
+        body { font-family: 'Gotham Rounded Book', 'Gotham Rounded', 'Gotham', 'Avenir Next', 'Helvetica Neue', Arial, sans-serif; margin: 20px; background-color: white; color: black; line-height: 1.5; font-weight: 400; }
+        .crop-header { display: flex; flex-direction: row; margin-bottom: 20px; align-items: flex-start; padding: 20px; background-color: white; border-radius: 8px; color: black; border: 1px solid #e0e0e0; }
+        .crop-image-container { margin-right: 16px; }
+        .crop-image { width: 100px; height: 100px; border-radius: 4px; border: 1px solid #e0e0e0; object-fit: cover; }
+        .crop-info { flex: 1; }
+        .html-title { font-family: 'Gotham Rounded Bold', 'Gotham Rounded', 'Gotham', 'Avenir Next', 'Helvetica Neue', Arial, sans-serif; font-size: 24px; font-weight: 700; color: black; margin-bottom: 8px; }
+        .html-meta { font-family: 'Gotham Rounded Book', 'Gotham Rounded', 'Gotham', 'Avenir Next', 'Helvetica Neue', Arial, sans-serif; color: black; font-size: 14px; margin-bottom: 4px; font-weight: 400; }
+        .html-section { margin-top: 16px; margin-bottom: 16px; background-color: white; padding: 15px; border-radius: 6px; border: 1px solid #e0e0e0; }
+        .html-heading { font-family: 'Gotham Rounded Bold', 'Gotham Rounded', 'Gotham', 'Avenir Next', 'Helvetica Neue', Arial, sans-serif; font-size: 20px; font-weight: 700; margin-bottom: 12px; margin-top: 16px; color: black; }
+        .html-detail { font-family: 'Gotham Rounded Book', 'Gotham Rounded', 'Gotham', 'Avenir Next', 'Helvetica Neue', Arial, sans-serif; margin-bottom: 4px; color: black; font-weight: 400; }
+        .html-cover { width: 100px; margin-bottom: 16px; display: inline-block; }
+        .cover-image { width: 100px; height: 150px; border-radius: 4px; object-fit: cover; border: 1px solid #e0e0e0; }
+        .no-cover { width: 100px; height: 150px; background-color: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 4px; display: flex; justify-content: center; align-items: center; }
+        .no-cover-text { font-family: 'Gotham Rounded Book', 'Gotham Rounded', 'Gotham', 'Avenir Next', 'Helvetica Neue', Arial, sans-serif; color: #666; font-size: 12px; font-weight: 400; }
+        .html-book-content { display: block; }
+        .html-book-title { font-family: 'Gotham Rounded Bold', 'Gotham Rounded', 'Gotham', 'Avenir Next', 'Helvetica Neue', Arial, sans-serif; font-weight: 700; font-size: 18px; margin-bottom: 8px; color: black; }
+        .html-book-author { font-family: 'Gotham Rounded Book', 'Gotham Rounded', 'Gotham', 'Avenir Next', 'Helvetica Neue', Arial, sans-serif; font-style: italic; color: black; margin-bottom: 8px; font-size: 16px; font-weight: 400; }
+        .html-book-detail { font-family: 'Gotham Rounded Book', 'Gotham Rounded', 'Gotham', 'Avenir Next', 'Helvetica Neue', Arial, sans-serif; margin-bottom: 3px; font-size: 14px; color: black; font-weight: 400; }
+        .borrow-button { font-family: 'Gotham Rounded Book', 'Gotham Rounded', 'Gotham', 'Avenir Next', 'Helvetica Neue', Arial, sans-serif; background-color: #8cc63e; color: white; padding: 8px 16px; border-radius: 6px; margin-top: 8px; margin-bottom: 8px; display: inline-block; text-decoration: none; font-weight: 400; font-size: 14px; border: none; transition: background-color 0.3s; }
+        .borrow-button:hover { background-color: #7bb332; }
+        .footer { font-family: 'Gotham Rounded Book', 'Gotham Rounded', 'Gotham', 'Avenir Next', 'Helvetica Neue', Arial, sans-serif; text-align: center; margin-top: 30px; padding: 20px; background-color: white; color: black; font-size: 0.9em; border-radius: 6px; border: 1px solid #e0e0e0; font-weight: 400; }
+      </style>
+    </head>
+    <body>
+      <div class="crop-header">
+        
+        <div class="crop-image-container">
+          <img src="https://firebasestorage.googleapis.com/v0/b/library-lookup-ef9b9.firebasestorage.app/o/cropImages%2FDemo%2F1756215198226.png?alt=media&token=3306ddce-a9b3-4d9e-92fa-b5c0576d5378" 
+               class="crop-image" alt="Crop image">
+        </div>
+        
+        <div class="crop-info">
+          <h1 class="html-title">Grubby</h1>
+          <p class="html-meta">Created on: 8/26/2025</p>
+          <p class="html-meta">Contains 34 books</p>
+        </div>
+      </div>
+  
+      <div class="html-section">
+        <h2 class="html-heading">Search criteria</h2>
+        <p class="html-detail">Source: Weed</p>
+        <p class="html-detail">Library: Craigieburn Library</p>
+        <p class="html-detail">Collection: GROUP_All_Adult_Fiction_Collections</p>
+      </div>
+    
+      <p class="html-book-title">1. Maybe now</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9781398521124/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Hoover, Colleen,</p>
+        <p class="html-book-detail">ISBN: 9781398521124</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Maybe%20now%20%2F%20Hoover%2C%20Colleen%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">2. The unhoneymooners</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780349417592/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Lauren, Christina,</p>
+        <p class="html-book-detail">ISBN: 9780349417592</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20unhoneymooners%20%2F%20Lauren%2C%20Christina%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">3. You and me on vacation</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780241992234/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Henry, Emily,</p>
+        <p class="html-book-detail">ISBN: 9780241992234</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=You%20and%20me%20on%20vacation%20%2F%20Henry%2C%20Emily%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">4. It ends with us</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9781398520783/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Hoover, Colleen,</p>
+        <p class="html-book-detail">ISBN: 9781398520783</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=It%20ends%20with%20us%20%2F%20Hoover%2C%20Colleen%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">5. No words</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780063082250/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Cabot, Meg,</p>
+        <p class="html-book-detail">ISBN: 9780063082250</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=No%20words%20%2F%20Cabot%2C%20Meg%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">6. Project Hail Mary</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9781529157468/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Weir, Andy,</p>
+        <p class="html-book-detail">ISBN: 9781529157468</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Project%20Hail%20Mary%20%2F%20Weir%2C%20Andy%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">7. The invisible life of Addie LaRue</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780765387561/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Schwab, V. E.,</p>
+        <p class="html-book-detail">ISBN: 9780765387561</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20invisible%20life%20of%20Addie%20LaRue%20%2F%20Schwab%2C%20V.%20E.%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">8. Klara and the sun</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780571364879/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Ishiguro, Kazuo,</p>
+        <p class="html-book-detail">ISBN: 9780571364879</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Klara%20and%20the%20sun%20%2F%20Ishiguro%2C%20Kazuo%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">9. Dune</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780340839935/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Herbert, Frank,</p>
+        <p class="html-book-detail">ISBN: 9780340839935</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Dune%20%2F%20Herbert%2C%20Frank%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">10. Pachinko</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9781455563920/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Lee, Min Jin,</p>
+        <p class="html-book-detail">ISBN: 9781455563920</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Pachinko%20%2F%20Lee%2C%20Min%20Jin%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">11. The bell jar</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780571081783/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Plath, Sylvia,</p>
+        <p class="html-book-detail">ISBN: 9780571081783</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20bell%20jar%20%2F%20Plath%2C%20Sylvia%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">12. Metamorphosis and other stories</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780241436240/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Kafka, Franz,</p>
+        <p class="html-book-detail">ISBN: 9780241436240</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Metamorphosis%20and%20other%20stories%20%2F%20Kafka%2C%20Franz%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">13. The witches of St Petersburg</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9781788544030/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Edward-Jones, Imogen,</p>
+        <p class="html-book-detail">ISBN: 9781788544030</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20witches%20of%20St%20Petersburg%20%2F%20Edward-Jones%2C%20Imogen%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">14. Wyoming legend</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9781335008152/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Palmer, Diana,</p>
+        <p class="html-book-detail">ISBN: 9781335008152</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Wyoming%20legend%20%2F%20Palmer%2C%20Diana%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">15. A tale of two cities</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780099511854/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Dickens, Charles,</p>
+        <p class="html-book-detail">ISBN: 9780099511854</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=A%20tale%20of%20two%20cities%20%2F%20Dickens%2C%20Charles%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">16. The lucky one</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780446579933/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Sparks, Nicholas.</p>
+        <p class="html-book-detail">ISBN: 9780446579933</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20lucky%20one%20%2F%20Sparks%2C%20Nicholas.&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">17. November 9</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9781398529427/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Hoover, Colleen,</p>
+        <p class="html-book-detail">ISBN: 9781398529427</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=November%209%20%2F%20Hoover%2C%20Colleen%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">18. The book thief</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9781405040426/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Zusak, Markus,</p>
+        <p class="html-book-detail">ISBN: 9781405040426</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20book%20thief%20%2F%20Zusak%2C%20Markus%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">19. Snowy Mountains daughter</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9781489269782/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Callen, Alissa,</p>
+        <p class="html-book-detail">ISBN: 9781489269782</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Snowy%20Mountains%20daughter%20%2F%20Callen%2C%20Alissa%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">20. Hideaway</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780349421957/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Roberts, Nora</p>
+        <p class="html-book-detail">ISBN: 9780349421957</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Hideaway%20%2F%20Roberts%2C%20Nora&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">21. The women who ran away</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9781472254788/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: O'Flanagan, Sheila,</p>
+        <p class="html-book-detail">ISBN: 9781472254788</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20women%20who%20ran%20away%20%2F%20O'Flanagan%2C%20Sheila%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">22. The hit</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9781447225287/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Baldacci, David,</p>
+        <p class="html-book-detail">ISBN: 9781447225287</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20hit%20%2F%20Baldacci%2C%20David%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">23. Artificial condition</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9781250186928/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Wells, Martha,</p>
+        <p class="html-book-detail">ISBN: 9781250186928</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Artificial%20condition%20%2F%20Wells%2C%20Martha%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">24. The welcoming</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780727888808/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Roberts, Nora</p>
+        <p class="html-book-detail">ISBN: 9780727888808</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20welcoming%20%2F%20Roberts%2C%20Nora&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">25. The gift of life</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780143791997/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Moon, Josephine,</p>
+        <p class="html-book-detail">ISBN: 9780143791997</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20gift%20of%20life%20%2F%20Moon%2C%20Josephine%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">26. Any day now</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780778319917/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Carr, Robyn,</p>
+        <p class="html-book-detail">ISBN: 9780778319917</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Any%20day%20now%20%2F%20Carr%2C%20Robyn%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">27. The proposal</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780755383542/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Perry, Tasmina,</p>
+        <p class="html-book-detail">ISBN: 9780755383542</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20proposal%20%2F%20Perry%2C%20Tasmina%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">28. One hundred years of solitude</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780241971826/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: García Márquez, Gabriel,</p>
+        <p class="html-book-detail">ISBN: 9780241971826</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=One%20hundred%20years%20of%20solitude%20%2F%20Garc%C3%ADa%20M%C3%A1rquez%2C%20Gabriel%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">29. Pride and prejudice</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780141037516/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Austen, Jane,</p>
+        <p class="html-book-detail">ISBN: 9780141037516</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Pride%20and%20prejudice%20%2F%20Austen%2C%20Jane%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">30. It</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780340951453/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: King, Stephen,</p>
+        <p class="html-book-detail">ISBN: 9780340951453</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=It%20%2F%20King%2C%20Stephen%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">31. To kill a mockingbird</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780099419785/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Lee, Harper,</p>
+        <p class="html-book-detail">ISBN: 9780099419785</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=To%20kill%20a%20mockingbird%20%2F%20Lee%2C%20Harper%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">32. The gunslinger</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9781473655546/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: King, Stephen,</p>
+        <p class="html-book-detail">ISBN: 9781473655546</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20gunslinger%20%2F%20King%2C%20Stephen%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">33. Wuthering Heights</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9781784870744/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Brontë, Emily,</p>
+        <p class="html-book-detail">ISBN: 9781784870744</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Wuthering%20Heights%20%2F%20Bront%C3%AB%2C%20Emily%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <p class="html-book-title">34. Because of Miss Bridgerton</p>
+      <div class="html-cover">
+        <img src="https://syndetics.com/index.aspx?isbn=9780062388148/LC.GIF"
+            class="cover-image" alt="Book cover">
+      </div>
+      <div class="html-book-content">
+        <p class="html-book-author">By: Quinn, Julia,</p>
+        <p class="html-book-detail">ISBN: 9780062388148</p>
+        
+        <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Because%20of%20Miss%20Bridgerton%20%2F%20Quinn%2C%20Julia%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+        
+        
+        
+        
+        
+      </div>
+    
+      <footer class="footer">
+        Exported from Collection Paradise on 10/13/2025
+      </footer>
+    </body>
+    </html>
+  

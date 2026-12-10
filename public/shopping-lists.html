@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acquisitions - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const themeKey = 'collection-paradise-theme';
+
+      const themeFromStorage = () => {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          if (saved === 'light' || saved === 'dark') {
+            return saved;
+          }
+        } catch (_error) {
+          // Ignore storage access issues and fall back to system preference.
+        }
+
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      };
+
+      document.documentElement.setAttribute('data-theme', themeFromStorage());
+
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-shopping-lists');
+      }
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === themeKey && (event.newValue === 'light' || event.newValue === 'dark')) {
+          document.documentElement.setAttribute('data-theme', event.newValue);
+        }
+      });
+
+      window.addEventListener('message', (event) => {
+        const data = event.data;
+        if (data && data.type === 'theme-change' && (data.theme === 'light' || data.theme === 'dark')) {
+          document.documentElement.setAttribute('data-theme', data.theme);
+        }
+      });
+    })();
+  </script>
+  <style>
+    .embed-shopping-lists body {
+      padding-bottom: 0;
+    }
+    .embed-shopping-lists header,
+    .embed-shopping-lists footer {
+      display: none;
+    }
+    .embed-shopping-lists main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.25rem;
+    }
+    .embed-shopping-lists .table-wrapper {
+      max-height: none;
+      overflow: visible;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Acquisitions</h1>
+    <nav class="nav-primary">
+      <button id="mainMenuBtn" class="nav-btn">← Back to Main</button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active">
+      <h2>Acquisitions</h2>
+
+      <div class="stats-container">
+        <div class="stat-box">
+          <h3>Total ISBNs</h3>
+          <div id="slTotalCount" class="stat-value">Loading...</div>
+        </div>
+        <div class="stat-box">
+          <h3>Unique Lists</h3>
+          <div id="slListCount" class="stat-value">Loading...</div>
+        </div>
+        <div class="stat-box">
+          <h3>Showing</h3>
+          <div id="slShowingCount" class="stat-value">-</div>
+        </div>
+      </div>
+
+      <div class="results-section">
+        <h3>Lists</h3>
+
+        <div style="display: flex; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap;">
+          <div id="slResultsInfo" style="color: var(--text-secondary); font-size: 0.9rem;">Loading...</div>
+          <button id="refreshSlBtn" style="padding: 0.5rem 1rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-primary);">🔄 Refresh</button>
+        </div>
+
+        <div style="margin-bottom: 1rem;">
+          <input type="text" id="slSearchInput" placeholder="Search lists…"
+            style="padding: 0.4rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; width: 280px;" />
+        </div>
+
+        <div class="table-wrapper">
+          <table id="slTable">
+            <thead>
+              <tr>
+                <th class="sortable" data-sort="name">Acquisition Name <span class="sort-arrow"></span></th>
+                <th class="sortable" data-sort="count" style="text-align: center;">ISBNs <span class="sort-arrow"></span></th>
+                <th style="width: 160px; text-align: center;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="slBody">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Add List form -->
+      <div style="border: 1px solid var(--border-primary); border-radius: 6px; overflow: hidden; margin: 1.5rem 0;">
+        <button id="toggleAddListBtn"
+          style="width: 100%; text-align: left; padding: 0.55rem 0.9rem; background: var(--bg-tertiary); border: none; cursor: pointer; color: var(--text-primary); font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center;">
+          <span>➕ Create New Acquisition</span>
+          <span id="toggleAddListArrow" style="font-size: 0.75rem;">▶</span>
+        </button>
+        <div id="addListBody" style="display: none; padding: 0.9rem;">
+          <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0 0 0.75rem;">
+            Enter a name and one or more items, then click "Create". Paste one item per line: ISBN only, or ISBN,Author,Title (comma or tab separated, e.g. pasted from Excel). An optional header row (isbn,author,title) is detected and skipped.
+          </p>
+          <div style="display: grid; grid-template-columns: 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+            <div>
+              <label for="newListName" style="display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Acquisition Name <span style="color: var(--error-color, #ef4444);">*</span></label>
+              <input type="text" id="newListName" maxlength="255" placeholder="e.g. New Acquisitions 2026"
+                style="width: 100%; padding: 0.45rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; box-sizing: border-box;" />
+            </div>
+            <div>
+              <label for="newListIsbnArea" style="display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Items (one per line) <span style="color: var(--error-color, #ef4444);">*</span></label>
+              <textarea id="newListIsbnArea" rows="6" placeholder="9780141036137&#10;9780099510321,Jane Austen,Pride and Prejudice&#10;9780330523578"
+                style="width: 100%; padding: 0.45rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; box-sizing: border-box; font-family: monospace; resize: vertical;"></textarea>
+              <div id="addListIsbnPreview" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.3rem;"></div>
+            </div>
+          </div>
+          <div id="addListError" style="display: none; color: var(--error-color, #ef4444); font-size: 0.9rem; margin-bottom: 0.75rem;"></div>
+          <div style="display: flex; gap: 0.5rem;">
+            <button id="addListBtn" class="action-btn" style="padding: 0.45rem 1rem;">Create Acquisition</button>
+            <button id="clearAddListBtn"
+              style="padding: 0.45rem 1rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-secondary); font-size: 0.9rem;">Clear</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script src="/shopping-lists.js"></script>
+</body>
+</html>

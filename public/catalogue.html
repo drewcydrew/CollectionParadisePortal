@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catalogue - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    /* Transparent backgrounds + forced black text for iFrame embedding */
+    html { background: transparent !important; }
+    body { margin: 0; padding: 0; background: transparent !important; color: #000 !important; }
+    main, .section, .section.active, .results-section, .upload-section { background: transparent !important; }
+    * { color: #000 !important; }
+
+    .file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    /* Card is a block container wrapping the header row + collapsible body */
+    .file-card {
+      background: rgba(128, 128, 128, 0.08);
+      border: 1px solid var(--border-primary);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    /* Clickable header row */
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.875rem 1.25rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .card-header:hover {
+      background: rgba(128, 128, 128, 0.12);
+    }
+
+    .file-card.expanded .card-header {
+      background: rgba(128, 128, 128, 0.15);
+      border-bottom: 1px solid var(--border-primary);
+    }
+
+    /* Chevron icon — rotates 90° when expanded */
+    .card-chevron {
+      flex-shrink: 0;
+      width: 1rem;
+      height: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s ease;
+      opacity: 0.55;
+    }
+
+    .file-card.expanded .card-chevron {
+      transform: rotate(90deg);
+      opacity: 1;
+    }
+
+    .file-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .file-name {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-meta {
+      font-size: 0.8rem;
+      color: var(--text-tertiary);
+      margin-top: 0.2rem;
+    }
+
+    .file-actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    .btn-download {
+      padding: 0.4rem 1rem;
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-secondary);
+      border-radius: 4px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+    }
+
+    .btn-download:hover {
+      background: var(--bg-tertiary);
+    }
+
+    /* Collapsible preview body */
+    .card-body {
+      display: none;
+    }
+
+    .file-card.expanded .card-body {
+      display: block;
+    }
+
+    .card-body iframe {
+      width: 100%;
+      border: none;
+      display: block;
+      height: 70vh;
+    }
+
+    .status-text {
+      color: var(--text-tertiary);
+      font-size: 0.9rem;
+      margin-bottom: 1rem;
+    }
+
+    .no-files {
+      color: var(--text-tertiary);
+      font-style: italic;
+      text-align: center;
+      padding: 2rem 0;
+    }
+
+    @media (max-width: 480px) {
+      .file-name {
+        white-space: normal;
+      }
+      .card-body iframe {
+        height: 60vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="section active">
+      <h2>Catalogue</h2>
+
+      <div class="results-section">
+        <h3>Available Reports</h3>
+        <div id="statusText" class="status-text">Loading...</div>
+        <div id="fileList" class="file-list"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function toggleCard(index, url) {
+      const card = document.getElementById(`card-${index}`);
+      const iframe = document.getElementById(`card-frame-${index}`);
+      const isExpanded = card.classList.toggle('expanded');
+      // Lazy-load iframe src only on first expand
+      if (isExpanded && !iframe.dataset.loaded) {
+        iframe.src = url;
+        iframe.dataset.loaded = '1';
+      }
+    }
+
+    async function loadFiles() {
+      const statusEl = document.getElementById('statusText');
+      const listEl = document.getElementById('fileList');
+
+      try {
+        const res = await fetch('/api/catalogue/files');
+        if (!res.ok) throw new Error(`Server error ${res.status}`);
+        const { files } = await res.json();
+
+        if (!files.length) {
+          statusEl.textContent = '';
+          listEl.innerHTML = '<div class="no-files">No catalogue files found. Add HTML files to the <code>public/catalogue-files/</code> folder.</div>';
+          return;
+        }
+
+        statusEl.textContent = `${files.length} file${files.length !== 1 ? 's' : ''} available — click a row to expand`;
+
+        listEl.innerHTML = files.map((f, i) => {
+          const displayName = f.filename.replace(/\.html$/i, '').replace(/_/g, ' ');
+          const date = new Date(f.modified).toLocaleDateString('en-AU', {
+            day: 'numeric', month: 'short', year: 'numeric'
+          });
+          const sizeKb = (f.size / 1024).toFixed(1);
+          const url = f.url;
+          const filename = f.filename;
+
+          return `
+            <div class="file-card" id="card-${i}">
+              <div class="card-header" onclick="toggleCard(${i}, '${escapeHtml(url)}')">
+                <span class="card-chevron">
+                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M3 1.5L7 5L3 8.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <div class="file-info">
+                  <div class="file-name" title="${escapeHtml(filename)}">${escapeHtml(displayName)}</div>
+                  <div class="file-meta">${date} &middot; ${sizeKb} KB</div>
+                </div>
+                <div class="file-actions">
+                  <a href="${escapeHtml(url)}" download="${escapeHtml(filename)}" class="btn-download"
+                     onclick="event.stopPropagation()">Download</a>
+                </div>
+              </div>
+              <div class="card-body" id="card-body-${i}">
+                <iframe id="card-frame-${i}" title="${escapeHtml(displayName)}"></iframe>
+              </div>
+            </div>`;
+        }).join('');
+
+      } catch (err) {
+        statusEl.textContent = '';
+        listEl.innerHTML = `<div class="no-files">Error loading files: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    loadFiles();
+  </script>
+</body>
+</html>

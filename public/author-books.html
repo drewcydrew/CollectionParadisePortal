@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Author Books - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .author-books-export-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      margin: 0 0 1rem;
+    }
+
+    .author-books-export-status {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .author-books-filter-status {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .author-books-filter-status.is-error {
+      color: var(--danger-color, #b42318);
+    }
+
+    .author-books-table-wrapper {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: auto;
+      overscroll-behavior-inline: contain;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--border-primary);
+      border-radius: 6px;
+    }
+
+    #booksTable {
+      width: max-content;
+      min-width: 100%;
+      table-layout: auto;
+    }
+
+    #booksTable th,
+    #booksTable td {
+      padding: 0.65rem 0.8rem;
+      vertical-align: top;
+    }
+
+    #booksTable th {
+      white-space: nowrap;
+    }
+
+    #booksTable td {
+      white-space: nowrap;
+    }
+
+    #booksTable th:first-child,
+    #booksTable td:first-child {
+      min-width: 14rem;
+      max-width: 28rem;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .author-books-sort-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin: -0.25rem;
+      padding: 0.25rem;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-weight: inherit;
+      letter-spacing: inherit;
+      text-align: inherit;
+      text-transform: inherit;
+      cursor: pointer;
+    }
+
+    .author-books-sort-button:hover,
+    .author-books-sort-button:focus-visible {
+      color: var(--accent-color, #1769aa);
+    }
+
+    .author-books-sort-indicator {
+      color: var(--text-secondary);
+    }
+
+    @media (max-width: 640px) {
+      .author-books-table-wrapper {
+        margin-inline: -0.25rem;
+        width: calc(100% + 0.5rem);
+      }
+
+      #booksTable {
+        min-width: 72rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Author Books</h1>
+    <nav>
+      <button onclick="window.close()" class="nav-btn">Close Tab</button>
+      <button onclick="window.opener?.focus(); window.close();" class="nav-btn">Back to Main</button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+  
+  <main>
+    <div class="section active">
+      <h2 id="authorTitle">Loading Author Books...</h2>
+      
+      <div class="stats-container">
+        <div class="stat-box">
+          <h3>Author</h3>
+          <div id="authorName" class="stat-value">Loading...</div>
+        </div>
+        <div class="stat-box">
+          <h3>Library Filter</h3>
+          <div id="libraryFilter" class="stat-value">Loading...</div>
+        </div>
+        <div class="stat-box">
+          <h3>Collection Filter</h3>
+          <div id="collectionFilter" class="stat-value">Loading...</div>
+        </div>
+        <div class="stat-box">
+          <h3>Total Books</h3>
+          <div id="totalBooks" class="stat-value">Loading...</div>
+        </div>
+        <div class="stat-box">
+          <h3>Checkouts</h3>
+          <div id="totalCheckouts" class="stat-value">Loading...</div>
+        </div>
+        <div class="stat-box">
+          <h3>Checkouts in Window</h3>
+          <div id="windowCheckouts" class="stat-value">Loading...</div>
+        </div>
+      </div>
+
+      <div class="filter-section">
+        <h3>Filter by Library</h3>
+        <div class="filter-container">
+          <div class="library-badges-container">
+            <div class="library-badge active" data-library="all">All Libraries</div>
+          </div>
+          <span id="libraryFilterStatus" class="author-books-filter-status" role="status" aria-live="polite">Loading libraries...</span>
+        </div>
+        <small class="filter-help">Tip: Hold Ctrl and click to select multiple libraries</small>
+
+        <h3>Filter by Collection</h3>
+        <div class="filter-container">
+          <div class="collection-badges-container">
+            <div class="collection-badge active" data-collection="all">All Collections</div>
+          </div>
+          <span id="collectionFilterStatus" class="author-books-filter-status" role="status" aria-live="polite">Loading collections...</span>
+        </div>
+        <small class="filter-help">Tip: Hold Ctrl and click to select multiple collections</small>
+      </div>
+      
+      <div class="results-section">
+        <h3>Books by Author</h3>
+        <div id="booksResultsInfo">Loading books...</div>
+        <div class="author-books-export-controls">
+          <label for="ignoreNewerTitles">
+            <input id="ignoreNewerTitles" type="checkbox">
+            Ignore titles less than a year old
+          </label>
+          <label for="checkoutHistoryYears">Count checkouts in the last
+            <input id="checkoutHistoryYears" type="number" min="1" step="1" value="1" required>
+            years
+          </label>
+          <button id="downloadBooksCsvBtn" class="action-btn secondary" type="button" disabled>Download CSV</button>
+          <p id="booksCsvDownloadStatus" class="author-books-export-status" role="status" aria-live="polite">Download the book list after the results load.</p>
+        </div>
+        <div class="author-books-table-wrapper" role="region" aria-label="Books by author" tabindex="0">
+        <table id="booksTable">
+          <thead>
+            <tr>
+              <th scope="col" data-sort-key="catalog_title"><button class="author-books-sort-button" type="button">Title</button></th>
+              <th scope="col" data-sort-key="item_barcode"><button class="author-books-sort-button" type="button">Barcode</button></th>
+              <th scope="col" data-sort-key="item_library_code"><button class="author-books-sort-button" type="button">Library</button></th>
+              <th scope="col" data-sort-key="item_collection"><button class="author-books-sort-button" type="button">Collection</button></th>
+              <th scope="col" data-sort-key="item_status"><button class="author-books-sort-button" type="button">Status</button></th>
+              <th scope="col" data-sort-key="item_price"><button class="author-books-sort-button" type="button">Price</button></th>
+              <th scope="col" data-sort-key="item_created_date"><button class="author-books-sort-button" type="button">Created Date</button></th>
+              <th scope="col" data-sort-key="recent_checkout_count"><button class="author-books-sort-button" type="button">Checkouts in Period</button></th>
+              <th scope="col" data-sort-key="item_legacy_total_charges"><button class="author-books-sort-button" type="button">Total Charges</button></th>
+              <th scope="col" data-sort-key="time_frame"><button class="author-books-sort-button" type="button">Time Frame</button></th>
+              <th scope="col" data-sort-key="average_annual_turnover"><button class="author-books-sort-button" type="button">Annual Turnover</button></th>
+            </tr>
+          </thead>
+          <tbody id="booksResultsBody">
+            <!-- Will be populated with data -->
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </main>
+  
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+  
+  <script src="/author-books.js"></script>
+</body>
+</html>

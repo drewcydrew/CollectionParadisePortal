@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DEI Keywords - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-dei-keywords');
+      }
+    })();
+  </script>
+  <style>
+    .embed-dei-keywords body {
+      padding-bottom: 0;
+    }
+    .embed-dei-keywords header,
+    .embed-dei-keywords footer {
+      display: none;
+    }
+    .embed-dei-keywords main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.25rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - DEI Keywords</h1>
+    <nav class="nav-primary">
+      <button id="backToCategoriesHeaderBtn" class="nav-btn">&lt;- Back to DEI Categories</button>
+      <button id="mainMenuBtn" class="nav-btn">Main Menu</button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active">
+      <div id="deiKeywordsContent">
+        <div class="no-selection-message">
+          <p>No DEI category selected. Go back to DEI Categories to choose one.</p>
+          <button id="goToCategoriesBtn" style="padding: 0.75rem 1.5rem; margin-top: 1rem; cursor: pointer;">
+            Go to DEI Categories
+          </button>
+        </div>
+      </div>
+
+      <div id="deiKeywordsData" style="display: none;">
+        <div style="margin-bottom: 1.5rem;">
+          <button id="backToCategoriesBtn"
+            style="padding: 0.5rem 1rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-primary);">
+            &lt;- Back to DEI Categories
+          </button>
+          <button id="refreshKeywordsBtn"
+            style="padding: 0.5rem 1rem; margin-left: 0.5rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-primary);">
+            Refresh
+          </button>
+        </div>
+
+        <h2 id="deiCategoryTitle" style="margin: 0 0 1.5rem;">Category</h2>
+
+        <div class="results-section">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+            <h3 style="margin: 0;">Keywords</h3>
+            <button id="deleteAllKeywordsBtn"
+              style="padding: 0.4rem 0.9rem; cursor: pointer; background: #dc2626; border: 1px solid #b91c1c; border-radius: 4px; color: #fff; font-size: 0.85rem; white-space: nowrap;">
+              Delete All
+            </button>
+          </div>
+
+          <div id="deiKeywordsResultsInfo" style="margin-bottom: 1rem; color: var(--text-secondary); font-size: 0.9rem;">
+            Loading keywords...
+          </div>
+
+          <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap;">
+            <input type="text" id="newKeywordInput" maxlength="255"
+              placeholder="Enter a keyword to add"
+              style="flex: 1; min-width: 250px; padding: 0.45rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; box-sizing: border-box;" />
+            <button id="addKeywordBtn" class="action-btn" style="padding: 0.45rem 1rem; white-space: nowrap;">
+              Add Keyword
+            </button>
+          </div>
+
+          <div id="addKeywordError"
+            style="display: none; color: var(--error-color, #ef4444); font-size: 0.9rem; margin-bottom: 0.75rem;">
+          </div>
+
+          <div style="border: 1px solid var(--border-primary); border-radius: 6px; overflow: hidden; margin-bottom: 1rem;">
+            <button id="toggleBatchKeywordsBtn"
+              style="width: 100%; text-align: left; padding: 0.55rem 0.9rem; background: var(--bg-tertiary); border: none; cursor: pointer; color: var(--text-primary); font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center;">
+              <span>Paste Batch Keywords</span>
+              <span id="toggleBatchKeywordsArrow" style="font-size: 0.75rem;">&gt;</span>
+            </button>
+            <div id="batchKeywordsBody" style="display: none; padding: 0.9rem;">
+              <p style="margin: 0 0 0.75rem; color: var(--text-secondary); font-size: 0.9rem;">
+                Paste values copied from Excel. One keyword per line is preferred, and pasted tab-separated cells are also accepted.
+              </p>
+              <textarea id="batchKeywordsInput" rows="8"
+                placeholder="Paste keywords here"
+                style="width: 100%; padding: 0.6rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; box-sizing: border-box; resize: vertical;"></textarea>
+              <div id="batchKeywordsPreview"
+                style="display: none; margin-top: 0.75rem; color: var(--text-secondary); font-size: 0.9rem;"></div>
+              <div id="batchKeywordsError"
+                style="display: none; color: var(--error-color, #ef4444); font-size: 0.9rem; margin-top: 0.75rem;"></div>
+              <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap;">
+                <button id="previewBatchKeywordsBtn"
+                  style="padding: 0.45rem 1rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-primary); font-size: 0.9rem;">Preview</button>
+                <button id="saveBatchKeywordsBtn" class="action-btn" style="padding: 0.45rem 1rem;">
+                  Save
+                </button>
+                <button id="clearBatchKeywordsBtn"
+                  style="padding: 0.45rem 1rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-secondary); font-size: 0.9rem;">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrapper">
+            <table id="deiKeywordsTable">
+              <thead>
+                <tr>
+                  <th>Keyword</th>
+                  <th style="width: 190px; text-align: center;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="deiKeywordsBody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script src="/dei-keywords.js"></script>
+</body>
+</html>

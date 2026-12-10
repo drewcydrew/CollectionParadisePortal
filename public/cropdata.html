@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crop Data - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Crop Data</h1>
+    <nav class="nav-primary">
+      <button id="backToCropsBtn" class="nav-btn">← Back to Crops</button>
+      <button id="cropDataGardensBtn" class="nav-btn">Gardens</button>
+      <button id="cropDataMainMenuBtn" class="nav-btn">Main Menu</button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+  
+  <main>
+    <div class="section active">
+      <h2>Books in Crop: <span id="cropIdDisplay">Loading...</span></h2>
+      <h3 style="color: var(--text-secondary); font-weight: normal; margin-top: -0.5rem;">Garden: <span id="gardenIdDisplay">Loading...</span></h3>
+      
+      <div id="cropDataDetailsContent">
+        <div class="no-selection-message">
+          <p>Select a crop from the Crops list to view its detailed crop data records.</p>
+          <button onclick="window.location.href='/gardens.html'" style="padding: 0.75rem 1.5rem; margin-top: 1rem; cursor: pointer;">Go to Gardens</button>
+        </div>
+      </div>
+
+      <div id="cropDataDetailsData" style="display: none;">
+        <div style="margin-bottom: 1.5rem;">
+          <button id="backToCropsBtn2" style="padding: 0.5rem 1rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-primary);">← Back to Crops</button>
+          <button id="refreshCropDataBtn" style="padding: 0.5rem 1rem; margin-left: 0.5rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-primary);">🔄 Refresh</button>
+        </div>
+        
+        <div class="results-section">
+          <h3>Crop Data Records</h3>
+          <div id="cropDataDetailsResultsInfo">Loading crop data...</div>
+          
+          <!-- Filter Controls -->
+          <div style="margin: 1rem 0; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <input type="checkbox" id="cropDataDetailsIncludeDeletedCheckbox">
+              <label for="cropDataDetailsIncludeDeletedCheckbox" style="margin: 0; cursor: pointer;">Include Deleted</label>
+            </div>
+            
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              <span id="cropDataDetailsSelectedCount" style="color: var(--text-secondary); font-size: 0.9rem;"></span>
+              <button id="cropDataDetailsBatchDeleteBtn" class="delete-btn" style="display: none;">Delete Selected</button>
+            </div>
+          </div>
+          
+          <div class="table-wrapper">
+          <table id="cropDataDetailsResultsTable">
+            <thead>
+              <tr>
+                <th style="width: 40px;"><input type="checkbox" id="cropDataDetailsSelectAllCheckbox" title="Select all"></th>
+                <th>Crop ID</th>
+                <th>Author</th>
+                <th>Title</th>
+                <th>ISBN</th>
+                <th>Cover</th>
+                <th>Notes</th>
+                <th>Status</th>
+                <th>Library</th>
+                <th>Barcode</th>
+                <th>Call Number</th>
+                <th>Collection</th>
+                <th>Type</th>
+                <th>Item Status</th>
+                <th>Catalog Author</th>
+                <th>Catalog Title</th>
+                <th>Category 1</th>
+                <th>Category 2</th>
+                <th>Category 3</th>
+                <th>Category 4</th>
+                <th>Category 5</th>
+                <th>Created Date</th>
+                <th>Last Activity</th>
+                <th>Total Charges</th>
+                <th>Price</th>
+                <th>Time Frame</th>
+                <th>Avg Annual Turnover</th>
+                <th>Last Edited</th>
+                <th>User Selected</th>
+                <th>User Status</th>
+                <th>Deleted</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+  
+  <script src="/cropdata.js"></script>
+</body>
+</html>

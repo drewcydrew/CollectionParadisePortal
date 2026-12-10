@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Collection Thresholds - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const themeKey = 'collection-paradise-theme';
+
+      const themeFromStorage = () => {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          if (saved === 'light' || saved === 'dark') {
+            return saved;
+          }
+        } catch (_error) {
+          // Ignore storage access issues and fall back to system preference.
+        }
+
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      };
+
+      document.documentElement.setAttribute('data-theme', themeFromStorage());
+
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-collection-thresholds');
+      }
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === themeKey && (event.newValue === 'light' || event.newValue === 'dark')) {
+          document.documentElement.setAttribute('data-theme', event.newValue);
+        }
+      });
+
+      window.addEventListener('message', (event) => {
+        const data = event.data;
+        if (data && data.type === 'theme-change' && (data.theme === 'light' || data.theme === 'dark')) {
+          document.documentElement.setAttribute('data-theme', data.theme);
+        }
+      });
+    })();
+  </script>
+  <style>
+    .threshold-filter {
+      flex: 0 1 18rem;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .threshold-filter-menu {
+      margin-top: 0.2rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+    }
+    .threshold-filter-menu summary {
+      padding: 0.4rem 0.6rem;
+      cursor: pointer;
+      overflow-wrap: anywhere;
+    }
+    .threshold-filter-options {
+      max-height: 14rem;
+      overflow-y: auto;
+      padding: 0.4rem;
+      border-top: 1px solid var(--border-primary);
+    }
+    .threshold-filter-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      padding: 0.3rem;
+      cursor: pointer;
+    }
+    .threshold-filter-option input {
+      flex: 0 0 auto;
+      margin-top: 0.2rem;
+    }
+    .threshold-filter-option span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .collection-management {
+      margin-bottom: 1rem;
+      border-top: 1px solid var(--border-primary);
+      border-bottom: 1px solid var(--border-primary);
+      padding: 0.6rem 0;
+    }
+    .collection-management summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .collection-management form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+      gap: 0.75rem;
+      align-items: end;
+      margin-top: 0.8rem;
+    }
+    .collection-management label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      min-width: 0;
+    }
+    .collection-management input,
+    .collection-management select,
+    .collection-management button {
+      width: 100%;
+      min-width: 0;
+      padding: 0.5rem 0.6rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font: inherit;
+    }
+    .collection-management button {
+      cursor: pointer;
+      background: var(--accent-primary);
+      color: var(--accent-text);
+    }
+    .collection-management button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .collection-management .collection-delete-button {
+      background: #dc2626;
+      color: #fff;
+    }
+    .collection-management-context {
+      grid-column: 1 / -1;
+      margin: 0;
+      color: var(--text-secondary);
+      overflow-wrap: anywhere;
+    }
+    .embed-collection-thresholds body {
+      padding-bottom: 0;
+    }
+    .embed-collection-thresholds header,
+    .embed-collection-thresholds footer {
+      display: none;
+    }
+    .embed-collection-thresholds main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.25rem;
+    }
+    .embed-collection-thresholds .table-wrapper {
+      width: 100%;
+      max-height: none;
+      overflow: visible;
+    }
+    .embed-collection-thresholds table {
+      width: max-content;
+      min-width: 100%;
+      table-layout: auto;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Collection Thresholds</h1>
+    <nav class="nav-primary">
+      <button id="mainMenuBtn" class="nav-btn">Back to Main</button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active">
+      <h2>Collection Thresholds</h2>
+
+      <div class="results-section">
+        <div style="display:flex;gap:1rem;align-items:end;flex-wrap:wrap;margin-bottom:1rem;">
+          <div>
+            <label for="metricSelect">Metric</label><br>
+            <select id="metricSelect" style="padding:0.4rem 0.6rem;"></select>
+          </div>
+
+          <div>
+            <label for="fieldSelect">Edit Field</label><br>
+            <select id="fieldSelect" style="padding:0.4rem 0.6rem;">
+              <option value="threshold_value">Target value</option>
+              <option value="metric_value">Metric value</option>
+            </select>
+          </div>
+
+          <div class="threshold-filter">
+            <span id="libraryFilterLabel">Libraries</span>
+            <details id="libraryFilterMenu" class="threshold-filter-menu">
+              <summary aria-labelledby="libraryFilterLabel libraryFilterSummary"><span id="libraryFilterSummary">All</span></summary>
+              <div id="libraryFilterOptions" class="threshold-filter-options" role="group" aria-label="Library options"></div>
+            </details>
+          </div>
+
+          <div class="threshold-filter">
+            <span id="collectionFilterLabel">Collections</span>
+            <details id="collectionFilterMenu" class="threshold-filter-menu">
+              <summary aria-labelledby="collectionFilterLabel collectionFilterSummary"><span id="collectionFilterSummary">All</span></summary>
+              <div id="collectionFilterOptions" class="threshold-filter-options" role="group" aria-label="Collection options"></div>
+            </details>
+          </div>
+
+          <button id="refreshBtn" style="padding:0.5rem 1rem;cursor:pointer;background:var(--bg-tertiary);border:1px solid var(--border-primary);border-radius:4px;color:var(--text-primary);">Refresh</button>
+          <button id="saveBtn" style="padding:0.5rem 1rem;cursor:pointer;background:var(--accent-primary);border:1px solid var(--border-primary);border-radius:4px;color:var(--accent-text);">Save Changes</button>
+        </div>
+
+        <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-bottom:1rem;">
+          <button id="downloadCsvBtn" class="action-btn secondary" type="button">Download CSV</button>
+          <button id="uploadCsvBtn" class="action-btn secondary" type="button" disabled>Upload CSV</button>
+          <input id="thresholdCsvFileInput" type="file" accept=".csv,text/csv" hidden aria-label="Collection thresholds CSV">
+        </div>
+
+        <details id="collectionManagement" class="collection-management">
+          <summary>Collection management</summary>
+          <form id="addCollectionForm">
+            <p class="collection-management-context">
+              Metric: <span id="newCollectionMetric">-</span> | Libraries: <span id="newCollectionLibraries">-</span>
+            </p>
+            <label for="newCollectionName">Collection name
+              <input id="newCollectionName" type="text" maxlength="100" required>
+            </label>
+            <label for="newCollectionTarget">Starting target value
+              <input id="newCollectionTarget" type="number" min="-2147483648" max="2147483647" step="1" value="0" required>
+            </label>
+            <label for="newCollectionMetricValue">Starting metric value (optional)
+              <input id="newCollectionMetricValue" type="number" min="-2147483648" max="2147483647" step="1">
+            </label>
+            <button id="addCollectionBtn" type="submit" disabled>Add collection</button>
+          </form>
+          <form id="deleteCollectionForm">
+            <label for="deleteCollectionSelect">Collection to delete
+              <select id="deleteCollectionSelect" required>
+                <option value="">Select a collection</option>
+              </select>
+            </label>
+            <button id="deleteCollectionBtn" class="collection-delete-button" type="submit" disabled>Delete collection</button>
+            <p id="collectionDeleteNotice" class="collection-management-context" hidden></p>
+          </form>
+        </details>
+
+        <div id="statusMsg" role="status" aria-live="polite" style="margin-bottom:0.7rem;color:var(--text-secondary);">Loading...</div>
+        <div style="margin-bottom:0.7rem;color:var(--text-tertiary);font-size:0.9rem;">
+          Collections are rows and libraries are columns. Edit one field at a time and paste tab/newline data across cells.
+          Target values must be integers; metric values allow integers or blank (blank saves null).
+          New metric-only entries use a target of 0. Untouched empty cells remain unsaved.
+        </div>
+
+        <div class="table-wrapper">
+          <table id="thresholdTable">
+            <thead id="thresholdHead"></thead>
+            <tbody id="thresholdBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="/collection-thresholds.js"></script>
+</body>
+</html>

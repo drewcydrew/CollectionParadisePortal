@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Geographic Keywords - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-geo-keywords');
+      }
+    })();
+  </script>
+  <style>
+    .embed-geo-keywords body {
+      padding-bottom: 0;
+    }
+    .embed-geo-keywords header,
+    .embed-geo-keywords footer {
+      display: none;
+    }
+    .embed-geo-keywords main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.25rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Geographic Keywords</h1>
+    <nav class="nav-primary">
+      <button id="backToLocationsHeaderBtn" class="nav-btn">← Back to Locations</button>
+      <button id="mainMenuBtn" class="nav-btn">Main Menu</button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active">
+
+      <!-- No-location message (shown when URL has no ?location=) -->
+      <div id="geoKeywordsContent">
+        <div class="no-selection-message">
+          <p>No location selected. Go back to Geographic Locations to choose a location.</p>
+          <button id="goToLocationsBtn"
+            style="padding: 0.75rem 1.5rem; margin-top: 1rem; cursor: pointer;">
+            Go to Geographic Locations
+          </button>
+        </div>
+      </div>
+
+      <!-- Main data area (hidden until a location is loaded) -->
+      <div id="geoKeywordsData" style="display: none;">
+
+        <div style="margin-bottom: 1.5rem;">
+          <button id="backToLocationsBtn"
+            style="padding: 0.5rem 1rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-primary);">
+            ← Back to Locations
+          </button>
+          <button id="refreshKeywordsBtn"
+            style="padding: 0.5rem 1rem; margin-left: 0.5rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-primary);">
+            🔄 Refresh
+          </button>
+        </div>
+
+        <h2 id="geoKeywordsLocationTitle" style="margin: 0 0 1.5rem;">Location</h2>
+
+        <div class="results-section">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+            <h3 style="margin: 0;">Keywords</h3>
+            <button id="deleteAllKeywordsBtn"
+              style="padding: 0.4rem 0.9rem; cursor: pointer; background: #dc2626; border: 1px solid #b91c1c; border-radius: 4px; color: #fff; font-size: 0.85rem; white-space: nowrap;">
+              🗑 Delete All
+            </button>
+          </div>
+          <div id="geoKeywordsResultsInfo" style="margin-bottom: 1rem; color: var(--text-secondary); font-size: 0.9rem;">
+            Loading keywords...
+          </div>
+
+          <!-- Add keyword form -->
+          <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap;">
+            <input type="text" id="newKeywordInput" maxlength="50"
+              placeholder="Enter a keyword to add — e.g. coastal"
+              style="flex: 1; min-width: 250px; padding: 0.45rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; box-sizing: border-box;" />
+            <button id="addKeywordBtn" class="action-btn"
+              style="padding: 0.45rem 1rem; white-space: nowrap;">
+              + Add Keyword
+            </button>
+          </div>
+          <div id="addKeywordError"
+            style="display: none; color: var(--error-color, #ef4444); font-size: 0.9rem; margin-bottom: 0.75rem;">
+          </div>
+
+          <!-- Batch import from Excel -->
+          <div style="border: 1px solid var(--border-primary); border-radius: 6px; overflow: hidden; margin-bottom: 1.25rem;">
+            <button id="toggleBatchBtn"
+              style="width: 100%; text-align: left; padding: 0.55rem 0.9rem; background: var(--bg-tertiary); border: none; cursor: pointer; color: var(--text-primary); font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center;">
+              <span>📋 Batch Import from Excel</span>
+              <span id="toggleBatchArrow" style="font-size: 0.75rem;">▶</span>
+            </button>
+            <div id="batchImportBody" style="display: none; padding: 0.9rem;">
+              <p style="color: var(--text-secondary); font-size: 0.85rem; margin: 0 0 0.75rem;">
+                Paste a single column of keywords copied from Excel — one keyword per row.
+                Trailing punctuation (periods, commas) is stripped automatically. Duplicates are skipped.
+                Maximum 50 characters per keyword.
+              </p>
+              <textarea id="batchKeywordsInput" rows="8"
+                placeholder="Paste keywords here, one per line…"
+                style="width: 100%; padding: 0.5rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; box-sizing: border-box; resize: vertical; font-family: monospace;"></textarea>
+              <div id="batchPreview" style="margin-top: 0.5rem; font-size: 0.85rem; color: var(--text-secondary);"></div>
+              <div id="batchImportError"
+                style="display: none; color: var(--error-color, #ef4444); font-size: 0.9rem; margin-top: 0.5rem;"></div>
+              <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem;">
+                <button id="importBatchBtn" class="action-btn" style="padding: 0.45rem 1rem;" disabled>
+                  ⬆ Import Keywords
+                </button>
+                <button id="clearBatchBtn"
+                  style="padding: 0.45rem 1rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-secondary); font-size: 0.9rem;">
+                  Clear
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrapper">
+            <table id="geoKeywordsTable">
+              <thead>
+                <tr>
+                  <th>Keyword</th>
+                  <th style="width: 100px; text-align: center;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="geoKeywordsBody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script src="/geo-keywords.js"></script>
+</body>
+</html>

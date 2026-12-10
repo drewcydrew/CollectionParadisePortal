@@ -1,0 +1,36 @@
+{
+  "name": "server",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "test": "node --test",
+    "start": "node server.js",
+    "dev": "node --env-file=.env.local --watch server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@e965/xlsx": "^0.20.3",
+    "@modelcontextprotocol/sdk": "^1.32.1",
+    "bcryptjs": "^3.0.3",
+    "connect-pg-simple": "^10.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.4.2",
+    "express": "^4.21.2",
+    "express-rate-limit": "^8.7.0",
+    "express-session": "^1.18.2",
+    "firebase-admin": "^13.4.0",
+    "mssql": "^11.0.1",
+    "multer": "^2.2.0",
+    "node-cache": "^5.1.2",
+    "openai": "^6.45.0",
+    "pg": "^8.16.0",
+    "sharp": "^0.35.3",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@vercel/node": "^5.3.4"
+  }
+}

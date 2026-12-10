@@ -1,0 +1,1191 @@
+
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <title>Weed Grubby - All - All - 2026-03-18</title>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>
+        * {
+          margin: 0;
+          padding: 0;
+          box-sizing: border-box;
+        }
+        body { 
+          font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; 
+          margin: 0; 
+          padding: 40px 60px;
+          background-color: #F5E6D3; 
+          color: #2C2C2C; 
+          line-height: 1.6; 
+          font-weight: 400;
+          min-height: 100vh;
+        }
+        .container {
+          max-width: 800px;
+          margin: 0 auto;
+          background-color: #F5E6D3;
+        }
+        .crop-header { 
+          display: flex; 
+          flex-direction: row; 
+          margin-bottom: 40px; 
+          align-items: flex-start; 
+          padding: 0;
+          background-color: transparent;
+          border: none;
+        }
+        .crop-image-container { 
+          margin-right: 20px; 
+          flex-shrink: 0;
+        }
+        .crop-image { 
+          width: 120px; 
+          height: 120px; 
+          border-radius: 8px; 
+          object-fit: cover; 
+          box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .crop-info { 
+          flex: 1; 
+          padding-top: 10px;
+        }
+        .html-title { 
+          font-size: 48px; 
+          font-weight: 300; 
+          color: #1a1a1a; 
+          margin-bottom: 20px;
+          letter-spacing: -1px;
+          line-height: 1.1;
+        }
+        .html-meta { 
+          color: #666; 
+          font-size: 16px; 
+          margin-bottom: 8px; 
+          font-weight: 400; 
+        }
+        .html-section { 
+          margin: 30px 0; 
+          background-color: transparent;
+          padding: 0;
+          border: none;
+        }
+        .html-heading { 
+          font-size: 24px; 
+          font-weight: 400; 
+          margin-bottom: 20px; 
+          color: #1a1a1a; 
+        }
+        .html-detail { 
+          margin-bottom: 8px; 
+          color: #666; 
+          font-weight: 400; 
+          font-size: 16px;
+        }
+        .book-item {
+          display: flex;
+          margin-bottom: 30px;
+          align-items: flex-start;
+          gap: 20px;
+        }
+        .book-number {
+          font-size: 24px;
+          font-weight: 400;
+          color: #1a1a1a;
+          min-width: 40px;
+          margin-top: 20px;
+        }
+        .book-cover { 
+          width: 80px; 
+          flex-shrink: 0;
+        }
+        .cover-image { 
+          width: 80px; 
+          height: 120px; 
+          border-radius: 4px; 
+          object-fit: cover; 
+          box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .no-cover { 
+          width: 80px; 
+          height: 120px; 
+          background-color: #E8D5C4; 
+          border-radius: 4px; 
+          display: flex; 
+          justify-content: center; 
+          align-items: center; 
+          box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .no-cover-text { 
+          color: #999; 
+          font-size: 12px; 
+          font-weight: 400; 
+          text-align: center;
+        }
+        .book-content { 
+          flex: 1; 
+          padding-top: 10px;
+        }
+        .book-title { 
+          font-weight: 600; 
+          font-size: 20px; 
+          margin-bottom: 8px; 
+          color: #1a1a1a; 
+          line-height: 1.3;
+        }
+        .book-author { 
+          font-style: italic; 
+          color: #666; 
+          margin-bottom: 12px; 
+          font-size: 16px; 
+          font-weight: 400; 
+        }
+        .book-detail { 
+          margin-bottom: 6px; 
+          font-size: 14px; 
+          color: #666; 
+          font-weight: 400; 
+        }
+        .borrow-button { 
+          background: linear-gradient(135deg, #008B7A 0%, #00A693 100%);
+          color: white; 
+          padding: 12px 24px; 
+          border-radius: 25px; 
+          margin-top: 16px; 
+          margin-bottom: 16px; 
+          display: inline-block; 
+          text-decoration: none; 
+          font-weight: 600; 
+          font-size: 14px; 
+          border: none; 
+          transition: all 0.3s ease;
+          box-shadow: 0 4px 15px rgba(0, 166, 147, 0.3);
+          letter-spacing: 0.5px;
+          text-transform: uppercase;
+          position: relative;
+          overflow: hidden;
+        }
+        .borrow-button:hover { 
+          background: linear-gradient(135deg, #006B5B 0%, #008B7A 100%);
+          box-shadow: 0 6px 20px rgba(0, 166, 147, 0.4);
+          transform: translateY(-2px);
+        }
+        .borrow-button:active {
+          transform: translateY(0);
+          box-shadow: 0 2px 8px rgba(0, 166, 147, 0.3);
+        }
+        .borrow-button::before {
+          content: '';
+          position: absolute;
+          top: 0;
+          left: -100%;
+          width: 100%;
+          height: 100%;
+          background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+          transition: left 0.5s;
+        }
+        .borrow-button:hover::before {
+          left: 100%;
+        }
+        @media (max-width: 768px) {
+          body {
+            padding: 20px 30px;
+          }
+          .html-title {
+            font-size: 36px;
+          }
+          .crop-header {
+            flex-direction: column;
+            text-align: center;
+          }
+          .crop-image-container {
+            margin-right: 0;
+            margin-bottom: 20px;
+            align-self: center;
+          }
+          .book-item {
+            flex-direction: column;
+            align-items: flex-start;
+          }
+          .book-number {
+            margin-top: 0;
+            margin-bottom: 10px;
+          }
+          .book-cover {
+            align-self: center;
+            margin-bottom: 15px;
+          }
+        }
+        @media print {
+          body {
+            background-color: white;
+            padding: 20px;
+          }
+          .borrow-button {
+            display: none;
+          }
+        }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="crop-header">
+          
+          <div class="crop-image-container">
+            <img src="https://firebasestorage.googleapis.com/v0/b/library-lookup-ef9b9.firebasestorage.app/o/cropImages%2Fgarden_1773794179652%2F1773807002878.png?alt=media&token=a95ff3ee-931f-4a0a-b112-544ace4886a4" 
+                 class="crop-image" alt="Crop image">
+          </div>
+          
+          
+          <div class="crop-info">
+            <h1 class="html-title">Weed Grubby - All - All - 2026-03-18</h1>
+            <p class="html-meta">Created 18/3/2026</p>
+            <p class="html-meta">45 books</p>
+          </div>
+          
+        </div>
+    
+        <div class="book-item">
+          <div class="book-number">1</div>
+          <div class="book-cover">
+            <div class="no-cover"><span class="no-cover-text">No Cover</span></div>
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Daily English</h3>
+            
+            
+            <p class="book-detail">Status: ESL</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Daily%20English&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 301446274</p>
+            <p class="book-detail">Call Number: ESL DVD 428.34 DAI</p>
+            <p class="book-detail">Collection: ESL</p>
+            <p class="book-detail">Library: Broadmeadows Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">2</div>
+          <div class="book-cover">
+            <div class="no-cover"><span class="no-cover-text">No Cover</span></div>
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Ripley's believe it or not! : encyclopedia of the bizarre, amazing, strange, inexplicable, weird, and all true!</h3>
+            <p class="book-author">Mooney, Julie.</p>
+            
+            <p class="book-detail">Status: J-NONFIC</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Ripley's%20believe%20it%20or%20not!%20%3A%20encyclopedia%20of%20the%20bizarre%2C%20amazing%2C%20strange%2C%20inexplicable%2C%20weird%2C%20and%20all%20true!%20%2F%20Mooney%2C%20Julie.&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 302150859</p>
+            <p class="book-detail">Call Number: J 032.2 RIPL</p>
+            <p class="book-detail">Collection: J-NONFIC</p>
+            <p class="book-detail">Library: Gladstone Park Community Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">3</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9789551116545"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Sanda kanduḷak</h3>
+            <p class="book-author">Disānāyaka, Taraṅgā.</p>
+            <p class="book-detail">ISBN: 9789551116545</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Sanda%20kandu%E1%B8%B7ak%20%2F%20Dis%C4%81n%C4%81yaka%2C%20Tara%E1%B9%85g%C4%81.&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 302852801</p>
+            <p class="book-detail">Call Number: SIN DIS</p>
+            <p class="book-detail">Collection: SINHALESE</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">4</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9780545566476"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Ripley's believe it or not special edition 2014.</h3>
+            
+            <p class="book-detail">ISBN: 9780545566476</p>
+            <p class="book-detail">Status: J-NONFIC</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Ripley's%20believe%20it%20or%20not%20special%20edition%202014.&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 303070882</p>
+            <p class="book-detail">Call Number: J 031.02 RIPL</p>
+            <p class="book-detail">Collection: J-NONFIC</p>
+            <p class="book-detail">Library: Gladstone Park Community Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">5</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781409334514"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">It can't be true : incredible visual comparisons.</h3>
+            
+            <p class="book-detail">ISBN: 9781409334514</p>
+            <p class="book-detail">Status: J-NONFIC</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=It%20can't%20be%20true%20%3A%20incredible%20visual%20comparisons.&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 303070932</p>
+            <p class="book-detail">Call Number: J 032.02 HOUS</p>
+            <p class="book-detail">Collection: J-NONFIC</p>
+            <p class="book-detail">Library: Gladstone Park Community Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">6</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781409347958%20(hardback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">True or false?</h3>
+            <p class="book-author">Mills, Andrea,</p>
+            <p class="book-detail">ISBN: 9781409347958 (hardback)</p>
+            <p class="book-detail">Status: LOST-ASSUM</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=True%20or%20false%3F%20%2F%20Mills%2C%20Andrea%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 303079347</p>
+            <p class="book-detail">Call Number: J 032.02 MILL</p>
+            <p class="book-detail">Collection: J-NONFIC</p>
+            <p class="book-detail">Library: Gladstone Park Community Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">7</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781609911218"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Impossibly amazing!</h3>
+            
+            <p class="book-detail">ISBN: 9781609911218</p>
+            <p class="book-detail">Status: J-NONFIC</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Impossibly%20amazing!&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 303082937</p>
+            <p class="book-detail">Call Number: J 032.02 IMPO</p>
+            <p class="book-detail">Collection: J-NONFIC</p>
+            <p class="book-detail">Library: Gladstone Park Community Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">8</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781910561324"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Guinness world records 2017.</h3>
+            
+            <p class="book-detail">ISBN: 9781910561324</p>
+            <p class="book-detail">Status: J-NONFIC</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Guinness%20world%20records%202017.&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 303096242</p>
+            <p class="book-detail">Call Number: J 032.02 GUIN</p>
+            <p class="book-detail">Collection: J-NONFIC</p>
+            <p class="book-detail">Library: Gladstone Park Community Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">9</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9780143304555%20"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">The last straw</h3>
+            <p class="book-author">Kinney, Jeff,</p>
+            <p class="book-detail">ISBN: 9780143304555 </p>
+            <p class="book-detail">Status: J-FICTION</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20last%20straw%20%2F%20Kinney%2C%20Jeff%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 303104046</p>
+            <p class="book-detail">Call Number: J KINN</p>
+            <p class="book-detail">Collection: J-FICTION</p>
+            <p class="book-detail">Library: Gladstone Park Community Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">10</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9780143506355%20(paperback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">The smallest turtle</h3>
+            <p class="book-author">Dodd, Lynley,</p>
+            <p class="book-detail">ISBN: 9780143506355 (paperback)</p>
+            <p class="book-detail">Status: J-PICBK</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20smallest%20turtle%20%2F%20Dodd%2C%20Lynley%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 303164830</p>
+            <p class="book-detail">Call Number: J PIC D</p>
+            <p class="book-detail">Collection: J-PICBK</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">11</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9780140567731%20(paperback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Hairy Maclary and Zachary Quack</h3>
+            <p class="book-author">Dodd, Lynley,</p>
+            <p class="book-detail">ISBN: 9780140567731 (paperback)</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Hairy%20Maclary%20and%20Zachary%20Quack%20%2F%20Dodd%2C%20Lynley%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 303184222</p>
+            <p class="book-detail">Call Number: J PIC D</p>
+            <p class="book-detail">Collection: BOARDBK-NH</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">12</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781406328608%20(pbk.)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Staying with Gran</h3>
+            <p class="book-author">French, Vivian.</p>
+            <p class="book-detail">ISBN: 9781406328608 (pbk.)</p>
+            <p class="book-detail">Status: J-PICBK</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Staying%20with%20Gran%20%2F%20French%2C%20Vivian.&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 303301377</p>
+            <p class="book-detail">Call Number: J PIC F</p>
+            <p class="book-detail">Collection: J-PICBK</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">13</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781863746533"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">The Kitten</h3>
+            <p class="book-author">Croser, Josephine,</p>
+            <p class="book-detail">ISBN: 9781863746533</p>
+            <p class="book-detail">Status: LOST-ASSUM</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20Kitten%20%2F%20Croser%2C%20Josephine%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 303388981</p>
+            <p class="book-detail">Call Number: BLUESTAR</p>
+            <p class="book-detail">Collection: J-EASY</p>
+            <p class="book-detail">Library: Broadmeadows Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">14</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9780785164449"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">The Avengers. Earth's mightiest heroes</h3>
+            <p class="book-author">Yost, Christopher.</p>
+            <p class="book-detail">ISBN: 9780785164449</p>
+            <p class="book-detail">Status: LOST-ASSUM</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20Avengers.%20Earth's%20mightiest%20heroes%20%2F%20Yost%2C%20Christopher.&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 303501860</p>
+            <p class="book-detail">Call Number: JGN AVEN</p>
+            <p class="book-detail">Collection: J-GRAPHIC</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">15</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781421523323%20(paperback.)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">The legend of Zelda.</h3>
+            <p class="book-author">Himekawa, Akira.</p>
+            <p class="book-detail">ISBN: 9781421523323 (paperback.)</p>
+            <p class="book-detail">Status: J-GRAPHIC</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=The%20legend%20of%20Zelda.%20%2F%20Himekawa%2C%20Akira.&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3037577028</p>
+            <p class="book-detail">Call Number: JGN LEGE</p>
+            <p class="book-detail">Collection: J-GRAPHIC</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">16</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9789551116729"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Māla girā taṭu</h3>
+            <p class="book-author">Disānāyaka, Taraṅgā.</p>
+            <p class="book-detail">ISBN: 9789551116729</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=M%C4%81la%20gir%C4%81%20ta%E1%B9%ADu%20%2F%20Dis%C4%81n%C4%81yaka%2C%20Tara%E1%B9%85g%C4%81.&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3037691578</p>
+            <p class="book-detail">Call Number: SIN DISA</p>
+            <p class="book-detail">Collection: SINHALESE</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">17</div>
+          <div class="book-cover">
+            <div class="no-cover"><span class="no-cover-text">No Cover</span></div>
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Kandulaka kālalak itirivelā</h3>
+            <p class="book-author">Āracci, Sujīva Prasanna.</p>
+            
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Kandulaka%20k%C4%81lalak%20itirivel%C4%81%20%2F%20%C4%80racci%2C%20Suj%C4%ABva%20Prasanna.&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3037691667</p>
+            <p class="book-detail">Call Number: SIN ARAC</p>
+            <p class="book-detail">Collection: SINHALESE</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">18</div>
+          <div class="book-cover">
+            <div class="no-cover"><span class="no-cover-text">No Cover</span></div>
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Mr. Snow</h3>
+            <p class="book-author">Hargreaves, Roger,</p>
+            
+            <p class="book-detail">Status: J-PICBK</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Mr.%20Snow%20%2F%20Hargreaves%2C%20Roger%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3037742167</p>
+            <p class="book-detail">Call Number: J PIC H</p>
+            <p class="book-detail">Collection: J-PICBK</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">19</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9780843135688"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Little Miss Scary</h3>
+            <p class="book-author">Hargreaves, Adam</p>
+            <p class="book-detail">ISBN: 9780843135688</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Little%20Miss%20Scary%20%2F%20Hargreaves%2C%20Adam&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3037747999</p>
+            <p class="book-detail">Call Number: J PIC H</p>
+            <p class="book-detail">Collection: J-PICBK</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">20</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781846462887"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Mr. Skinny</h3>
+            <p class="book-author">Hargreaves, Roger,</p>
+            <p class="book-detail">ISBN: 9781846462887</p>
+            <p class="book-detail">Status: J-PICBK</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Mr.%20Skinny%20%2F%20Hargreaves%2C%20Roger%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3037748947</p>
+            <p class="book-detail">Call Number: J PIC H</p>
+            <p class="book-detail">Collection: J-PICBK</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">21</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781421536712%20(pbk.)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Pokémon. Diamond and pearl adventure!</h3>
+            <p class="book-author">Ihara, Shigekatsu.</p>
+            <p class="book-detail">ISBN: 9781421536712 (pbk.)</p>
+            <p class="book-detail">Status: LOST-ASSUM</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Pok%C3%A9mon.%20Diamond%20and%20pearl%20adventure!%20%2F%20Ihara%2C%20Shigekatsu.&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3037815421</p>
+            <p class="book-detail">Call Number: JGN POKE</p>
+            <p class="book-detail">Collection: J-GRAPHIC</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">22</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781742997193%20(paperback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Sports carnival</h3>
+            <p class="book-author">Poshoglian, Yvette,</p>
+            <p class="book-detail">ISBN: 9781742997193 (paperback)</p>
+            <p class="book-detail">Status: J-FICTION</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Sports%20carnival%20%2F%20Poshoglian%2C%20Yvette%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3037896557</p>
+            <p class="book-detail">Call Number: J POSH</p>
+            <p class="book-detail">Collection: J-FICTION</p>
+            <p class="book-detail">Library: Gladstone Park Community Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">23</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9780843121315"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Little Miss Birthday</h3>
+            <p class="book-author">Hargreaves, Adam</p>
+            <p class="book-detail">ISBN: 9780843121315</p>
+            <p class="book-detail">Status: J-PICBK</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Little%20Miss%20Birthday%20%2F%20Hargreaves%2C%20Adam&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3037917588</p>
+            <p class="book-detail">Call Number: J PIC H</p>
+            <p class="book-detail">Collection: J-PICBK</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">24</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9780763660130"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">If I had a triceratops</h3>
+            <p class="book-author">O'Connor, George,</p>
+            <p class="book-detail">ISBN: 9780763660130</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=If%20I%20had%20a%20triceratops%20%2F%20O'Connor%2C%20George%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3038064884</p>
+            <p class="book-detail">Call Number: J PIC O</p>
+            <p class="book-detail">Collection: J-PICBK</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">25</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781338297133%20(hardback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Piranhas don't eat bananas</h3>
+            <p class="book-author">Blabey, Aaron,</p>
+            <p class="book-detail">ISBN: 9781338297133 (hardback)</p>
+            <p class="book-detail">Status: J-PICBK</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Piranhas%20don't%20eat%20bananas%20%2F%20Blabey%2C%20Aaron%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3038180187</p>
+            <p class="book-detail">Call Number: J PIC B</p>
+            <p class="book-detail">Collection: J-PICBK</p>
+            <p class="book-detail">Library: Broadmeadows Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">26</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781785985485%20(pbk.)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Kitten learns to listen</h3>
+            <p class="book-author">Greening, Rosie,</p>
+            <p class="book-detail">ISBN: 9781785985485 (pbk.)</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Kitten%20learns%20to%20listen%20%2F%20Greening%2C%20Rosie%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3038373731</p>
+            <p class="book-detail">Call Number: J PIC G</p>
+            <p class="book-detail">Collection: J-PICBK</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">27</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781760060565%20(hardback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Friendship is like a seesaw</h3>
+            <p class="book-author">Innes, Shona,</p>
+            <p class="book-detail">ISBN: 9781760060565 (hardback)</p>
+            <p class="book-detail">Status: LOST-ASSUM</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Friendship%20is%20like%20a%20seesaw%20%2F%20Innes%2C%20Shona%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3038530209</p>
+            <p class="book-detail">Call Number: J PIC I</p>
+            <p class="book-detail">Collection: J-PICBK</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">28</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781760060565%20(hardback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Friendship is like a seesaw</h3>
+            <p class="book-author">Innes, Shona,</p>
+            <p class="book-detail">ISBN: 9781760060565 (hardback)</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Friendship%20is%20like%20a%20seesaw%20%2F%20Innes%2C%20Shona%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3038530229</p>
+            <p class="book-detail">Call Number: J PIC I</p>
+            <p class="book-detail">Collection: J-PICBK</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">29</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9780241568729"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Dirty beasts</h3>
+            <p class="book-author">Dahl, Roald,</p>
+            <p class="book-detail">ISBN: 9780241568729</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Dirty%20beasts%20%2F%20Dahl%2C%20Roald%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3038554841</p>
+            <p class="book-detail">Call Number: J DAHL</p>
+            <p class="book-detail">Collection: J-FICTION</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">30</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781743629314"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Super weird!</h3>
+            <p class="book-author">Do, Anh,</p>
+            <p class="book-detail">ISBN: 9781743629314</p>
+            <p class="book-detail">Status: LOST-ASSUM</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Super%20weird!%20%2F%20Do%2C%20Anh%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3038578032</p>
+            <p class="book-detail">Call Number: J DO</p>
+            <p class="book-detail">Collection: J-FICTION</p>
+            <p class="book-detail">Library: Sunbury Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">31</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781836000242%20(hardback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Coco Chanel</h3>
+            <p class="book-author">Sánchez Vegara, Ma Isabel (María Isabel),</p>
+            <p class="book-detail">ISBN: 9781836000242 (hardback)</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Coco%20Chanel%20%2F%20S%C3%A1nchez%20Vegara%2C%20Ma%20Isabel%20(Mar%C3%ADa%20Isabel)%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3038588372</p>
+            <p class="book-detail">Call Number: JB 746.92 CHAN</p>
+            <p class="book-detail">Collection: J-NONFIC</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">32</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781338087826%20(paperback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Operation: secret recipe</h3>
+            <p class="book-author">Stilton, Geronimo,</p>
+            <p class="book-detail">ISBN: 9781338087826 (paperback)</p>
+            <p class="book-detail">Status: LOST-ASSUM</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Operation%3A%20secret%20recipe%20%2F%20Stilton%2C%20Geronimo%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3038740407</p>
+            <p class="book-detail">Call Number: J STIL</p>
+            <p class="book-detail">Collection: J-FICTION</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">33</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781847809599%20(hardback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Agatha Christie</h3>
+            <p class="book-author">Sánchez Vegara, Ma Isabel (María Isabel),</p>
+            <p class="book-detail">ISBN: 9781847809599 (hardback)</p>
+            <p class="book-detail">Status: J-NONFIC</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Agatha%20Christie%20%2F%20S%C3%A1nchez%20Vegara%2C%20Ma%20Isabel%20(Mar%C3%ADa%20Isabel)%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3038815837</p>
+            <p class="book-detail">Call Number: JB 823.912 CHRI</p>
+            <p class="book-detail">Collection: J-NONFIC</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">34</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781743818374%20(paperback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Herobrine scared stiff</h3>
+            <p class="book-author">Zombie, Zack,</p>
+            <p class="book-detail">ISBN: 9781743818374 (paperback)</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Herobrine%20scared%20stiff%20%2F%20Zombie%2C%20Zack%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3038833301</p>
+            <p class="book-detail">Call Number: J ZOMB</p>
+            <p class="book-detail">Collection: J-FICTION</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">35</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9780425285626%20(paperback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Garfield.</h3>
+            <p class="book-author">Davis, Jim,</p>
+            <p class="book-detail">ISBN: 9780425285626 (paperback)</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Garfield.%20%2F%20Davis%2C%20Jim%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3038838573</p>
+            <p class="book-detail">Call Number: JGN DAVI</p>
+            <p class="book-detail">Collection: J-GRAPHIC</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">36</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9780448494296"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Vampire Academy</h3>
+            <p class="book-author">Mead, Richelle,</p>
+            <p class="book-detail">ISBN: 9780448494296</p>
+            <p class="book-detail">Status: T-FICTION</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Vampire%20Academy%20%2F%20Mead%2C%20Richelle%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3038958181</p>
+            <p class="book-detail">Call Number: T MEAD</p>
+            <p class="book-detail">Collection: T-FICTION</p>
+            <p class="book-detail">Library: Gladstone Park Community Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">37</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9780141334790"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Who's there, Spot?</h3>
+            <p class="book-author">Hill, Eric,</p>
+            <p class="book-detail">ISBN: 9780141334790</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Who's%20there%2C%20Spot%3F%20%2F%20Hill%2C%20Eric%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3039114255</p>
+            <p class="book-detail">Call Number: J PIC H</p>
+            <p class="book-detail">Collection: J-PICBK</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">38</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781515822776%20(paperback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Katie Woo, we love you!</h3>
+            <p class="book-author">Manushkin, Fran,</p>
+            <p class="book-detail">ISBN: 9781515822776 (paperback)</p>
+            
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Katie%20Woo%2C%20we%20love%20you!%20%2F%20Manushkin%2C%20Fran%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3039141654</p>
+            <p class="book-detail">Call Number: J MANU</p>
+            <p class="book-detail">Collection: J-FICTION</p>
+            <p class="book-detail">Library: Broadmeadows Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">39</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781761528507%20"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Pig the pug</h3>
+            <p class="book-author">Blabey, Aaron,</p>
+            <p class="book-detail">ISBN: 9781761528507 </p>
+            <p class="book-detail">Status: LOST-ASSUM</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Pig%20the%20pug%20%2F%20Blabey%2C%20Aaron%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3039366483</p>
+            <p class="book-detail">Call Number: J PIC B</p>
+            <p class="book-detail">Collection: J-PICBK</p>
+            <p class="book-detail">Library: Broadmeadows Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">40</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781760665616%20(paperback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Mob mash</h3>
+            <p class="book-author">Zombie, Zack</p>
+            <p class="book-detail">ISBN: 9781760665616 (paperback)</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Mob%20mash%20%2F%20Zombie%2C%20Zack&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3039594183</p>
+            <p class="book-detail">Call Number: J ZOMB</p>
+            <p class="book-detail">Collection: J-FICTION</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">41</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9780241365694%20(board)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Find Spot at the library</h3>
+            <p class="book-author">Hill, Eric,</p>
+            <p class="book-detail">ISBN: 9780241365694 (board)</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Find%20Spot%20at%20the%20library%20%2F%20Hill%2C%20Eric%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3039994946</p>
+            <p class="book-detail">Call Number: BOARD BOOK</p>
+            <p class="book-detail">Collection: BOARDBK-NH</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">42</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9780241412053%20(hardback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Peppa's baking competition</h3>
+            <p class="book-author">Holowaty, Lauren,</p>
+            <p class="book-detail">ISBN: 9780241412053 (hardback)</p>
+            <p class="book-detail">Status: ON-LOAN</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Peppa's%20baking%20competition%20%2F%20Holowaty%2C%20Lauren%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3039995828</p>
+            <p class="book-detail">Call Number: BOARD BOOK</p>
+            <p class="book-detail">Collection: BOARDBK-NH</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">43</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781760896614%20(board%20book)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Bluey the creek.</h3>
+            
+            <p class="book-detail">ISBN: 9781760896614 (board book)</p>
+            <p class="book-detail">Status: LOST-ASSUM</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Bluey%20the%20creek.&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3040036356</p>
+            <p class="book-detail">Call Number: BOARD BOOK</p>
+            <p class="book-detail">Collection: BOARDBK-NH</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: No</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">44</div>
+          <div class="book-cover">
+            <img src="https://collection-paradise-dev-server.onrender.com/api/coverimages?isbn=9781035437924%20(paperback)"
+                class="cover-image" alt="Book cover">
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Shy girl</h3>
+            <p class="book-author">Ballard, Mia,</p>
+            <p class="book-detail">ISBN: 9781035437924 (paperback)</p>
+            <p class="book-detail">Status: INTRANSIT</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Shy%20girl%20%2F%20Ballard%2C%20Mia%2C&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3042004030</p>
+            <p class="book-detail">Call Number: HORR BALL</p>
+            <p class="book-detail">Collection: HORROR</p>
+            <p class="book-detail">Library: Craigieburn Library</p>
+            <p class="book-detail">Only Copy: Yes</p>
+          </div>
+        </div>
+      
+        <div class="book-item">
+          <div class="book-number">45</div>
+          <div class="book-cover">
+            <div class="no-cover"><span class="no-cover-text">No Cover</span></div>
+          </div>
+          <div class="book-content">
+            <h3 class="book-title">Library Item (3042325963)</h3>
+            <p class="book-author">Unknown</p>
+            
+            <p class="book-detail">Status: Unknown</p>
+            <a href="https://hume.libsvic.ent.sirsidynix.net.au/client/en_AU/hume/search/results?qu=Library%20Item%20(3042325963)&lm=HUME-S" class="borrow-button" target="_blank">Borrow Now</a>
+            
+            <p class="book-detail">Barcode: 3042325963</p>
+            
+            
+            
+            <p class="book-detail">Only Copy: Unknown</p>
+          </div>
+        </div>
+      
+      </div>
+    </body>
+    </html>
+  

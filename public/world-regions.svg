@@ -1,0 +1,411 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" width="1000" height="500">
+
+  <!-- =======================================================================
+       BACKGROUND: flat political world map
+       BlankMap-World.svg from Wikimedia Commons (public domain / CC0)
+       Equirectangular projection — fills our 1000x500 viewBox perfectly.
+  ======================================================================== -->
+  <image href="/world-map-bg.svg" x="0" y="0" width="1000" height="500"
+         preserveAspectRatio="xMidYMid slice"/>
+
+  <!-- =======================================================================
+       COORDINATE KEY
+       Equirectangular formula (matches image projection):
+         svgX = (lon + 180) / 360 * 1000
+         svgY = (90 - lat) / 180 * 500
+       Polygon half-widths: large +-20, medium +-12, small +-8, micro +-5
+  ======================================================================== -->
+
+  <!-- ===================================================================
+       CONTINENTAL / LARGE REGIONS (drawn first, sit underneath)
+  =================================================================== -->
+
+  <!-- SOUTH AMERICA continent (~-15S, -60W -> 333,292) -->
+  <path class="cg-map-region" id="region-south-america" data-region="South America"
+    d="M285,240 L310,235 L340,237 L362,244 L375,258 L378,275 L373,295 L364,315 L355,335 L343,355 L328,373 L312,385 L298,388 L283,381 L272,365 L268,348 L272,330 L275,310 L273,290 L272,270 L278,252 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>South America</title></path>
+
+  <!-- AFRICA continent (~-10S, 20E -> 556,278) -->
+  <path class="cg-map-region" id="region-africa" data-region="Africa"
+    d="M490,148 L508,143 L526,145 L540,152 L550,163 L556,178 L558,196 L556,214 L552,234 L547,254 L540,273 L530,290 L518,305 L506,314 L493,317 L481,310 L472,296 L466,279 L464,261 L466,243 L468,224 L468,205 L469,186 L472,167 L480,155 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Africa</title></path>
+
+  <!-- RUSSIA (~60N, 90E -> 750,83) large sweep -->
+  <path class="cg-map-region" id="region-russia" data-region="Russia"
+    d="M508,56 L560,50 L620,45 L680,43 L740,44 L790,48 L840,54 L875,62 L885,72 L875,84 L855,92 L830,97 L805,96 L780,91 L755,90 L730,92 L710,90 L685,86 L660,84 L635,84 L610,86 L585,86 L560,82 L535,77 L515,71 L506,62 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Russia</title></path>
+
+  <!-- ===================================================================
+       AMERICAS: large/medium countries
+  =================================================================== -->
+
+  <!-- UNITED STATES (~38N, -97W -> 231,144) -->
+  <path class="cg-map-region" id="region-united-states" data-region="United States"
+    d="M195,126 L215,122 L235,120 L255,121 L272,123 L285,122 L295,126 L298,135 L294,145 L285,153 L270,158 L252,160 L233,158 L214,155 L198,149 L190,140 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>United States</title></path>
+
+  <!-- MEXICO (~24N, -102W -> 217,183) -->
+  <path class="cg-map-region" id="region-mexico" data-region="Mexico"
+    d="M188,168 L202,165 L218,163 L232,165 L242,170 L247,179 L244,188 L234,194 L220,196 L206,193 L196,186 L188,178 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Mexico</title></path>
+
+  <!-- BRAZIL (~-10S, -53W -> 353,278) -->
+  <path class="cg-map-region" id="region-brazil" data-region="Brazil"
+    d="M320,255 L342,250 L362,252 L378,260 L386,273 L386,288 L380,302 L368,312 L352,317 L336,314 L322,305 L314,290 L314,273 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Brazil</title></path>
+
+  <!-- COLOMBIA (~4N, -72W -> 300,239) -->
+  <path class="cg-map-region" id="region-colombia" data-region="Colombia"
+    d="M282,226 L298,222 L312,225 L317,235 L313,246 L300,250 L286,247 L278,238 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Colombia</title></path>
+
+  <!-- PERU (~-9S, -75W -> 292,275) -->
+  <path class="cg-map-region" id="region-peru" data-region="Peru"
+    d="M274,258 L288,254 L302,257 L306,270 L303,284 L296,297 L284,301 L272,295 L268,280 L272,265 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Peru</title></path>
+
+  <!-- CHILE (~-33S, -71W -> 303,342) long thin strip -->
+  <path class="cg-map-region" id="region-chile" data-region="Chile"
+    d="M294,305 L302,302 L309,308 L308,322 L304,338 L300,354 L296,370 L292,385 L288,397 L283,393 L282,378 L284,362 L287,346 L291,330 L293,314 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Chile</title></path>
+
+  <!-- CUBA (~22N, -80W -> 278,189) elongated E-W -->
+  <path class="cg-map-region" id="region-cuba" data-region="Cuba"
+    d="M258,184 L270,181 L284,180 L294,183 L296,190 L286,194 L272,195 L260,193 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Cuba</title></path>
+
+  <!-- JAMAICA (~18N, -77W -> 286,200) min-size -->
+  <path class="cg-map-region" id="region-jamaica" data-region="Jamaica"
+    d="M282,197 L291,197 L291,206 L282,206 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Jamaica</title></path>
+
+  <!-- PUERTO RICO (~18.2N, -66.6W -> 315,199) min-size -->
+  <path class="cg-map-region" id="region-puerto-rico" data-region="Puerto Rico"
+    d="M311,196 L320,196 L320,205 L311,205 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Puerto Rico</title></path>
+
+  <!-- ===================================================================
+       EUROPE: large/medium
+  =================================================================== -->
+
+  <!-- FRANCE (~47N, 3E -> 508,119) -->
+  <path class="cg-map-region" id="region-france" data-region="France"
+    d="M493,107 L506,103 L519,105 L524,115 L521,126 L513,132 L501,133 L492,126 L490,115 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>France</title></path>
+
+  <!-- GERMANY (~51N, 10E -> 528,108) -->
+  <path class="cg-map-region" id="region-germany" data-region="Germany"
+    d="M514,95 L526,91 L537,93 L541,103 L539,113 L531,119 L520,119 L511,113 L509,102 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Germany</title></path>
+
+  <!-- NORWAY (~64N, 14E -> 539,72) elongated N-S -->
+  <path class="cg-map-region" id="region-norway" data-region="Norway"
+    d="M526,55 L535,51 L544,53 L548,62 L546,73 L541,83 L534,88 L527,84 L524,73 L524,62 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Norway</title></path>
+
+  <!-- SWEDEN (~62N, 16E -> 544,72) elongated N-S -->
+  <path class="cg-map-region" id="region-sweden" data-region="Sweden"
+    d="M540,52 L550,48 L557,52 L559,64 L556,76 L551,86 L544,88 L538,83 L537,70 L537,58 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Sweden</title></path>
+
+  <!-- TURKEY (~39N, 35E -> 597,142) -->
+  <path class="cg-map-region" id="region-turkey" data-region="Turkey"
+    d="M570,136 L587,131 L606,130 L620,133 L628,141 L625,150 L610,155 L592,156 L576,152 L565,145 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Turkey</title></path>
+
+  <!-- ITALY (~42N, 13E -> 536,133) elongated N-S boot -->
+  <path class="cg-map-region" id="region-italy" data-region="Italy"
+    d="M528,118 L537,113 L546,116 L549,128 L547,141 L543,153 L538,145 L534,133 L530,121 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Italy</title></path>
+
+  <!-- AUSTRIA (~47N, 14E -> 539,119) -->
+  <path class="cg-map-region" id="region-austria" data-region="Austria"
+    d="M528,113 L541,110 L549,113 L550,121 L540,125 L528,122 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Austria</title></path>
+
+  <!-- BELGIUM (~50.5N, 4E -> 511,111) -->
+  <path class="cg-map-region" id="region-belgium" data-region="Belgium"
+    d="M504,105 L513,103 L516,110 L508,114 L502,111 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Belgium</title></path>
+
+  <!-- NETHERLANDS (~52.5N, 5.3E -> 515,105) -->
+  <path class="cg-map-region" id="region-netherlands" data-region="Netherlands"
+    d="M508,99 L517,96 L521,103 L513,107 L506,105 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Netherlands</title></path>
+
+  <!-- CZECH REPUBLIC (~49.8N, 15.5E -> 543,111) -->
+  <path class="cg-map-region" id="region-czech-republic" data-region="Czech Republic"
+    d="M534,105 L546,102 L553,106 L552,114 L540,116 L532,112 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Czech Republic</title></path>
+
+  <!-- HUNGARY (~47N, 19E -> 553,119) -->
+  <path class="cg-map-region" id="region-hungary" data-region="Hungary"
+    d="M540,114 L556,111 L563,116 L560,125 L545,127 L537,122 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Hungary</title></path>
+
+  <!-- BULGARIA (~43N, 25E -> 569,131) -->
+  <path class="cg-map-region" id="region-bulgaria" data-region="Bulgaria"
+    d="M558,125 L572,122 L578,127 L576,136 L562,138 L554,133 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Bulgaria</title></path>
+
+  <!-- BOSNIA AND HERZEGOVINA (~44N, 17.5E -> 549,128) -->
+  <path class="cg-map-region" id="region-bosnia" data-region="Bosnia and Herzegovina"
+    d="M540,122 L550,118 L557,122 L556,131 L545,133 L538,129 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Bosnia and Herzegovina</title></path>
+
+  <!-- GREECE (~39N, 22E -> 561,142) -->
+  <path class="cg-map-region" id="region-greece" data-region="Greece"
+    d="M552,135 L563,131 L570,136 L569,147 L560,153 L551,149 L549,140 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Greece</title></path>
+
+  <!-- ICELAND (~65N, -18W -> 450,69) -->
+  <path class="cg-map-region" id="region-iceland" data-region="Iceland"
+    d="M440,63 L452,59 L462,62 L464,70 L455,76 L441,74 L436,67 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Iceland</title></path>
+
+  <!-- IRELAND (~53N, -8W -> 478,103) -->
+  <path class="cg-map-region" id="region-ireland" data-region="Ireland"
+    d="M469,96 L478,93 L485,97 L484,107 L476,112 L467,108 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Ireland</title></path>
+
+  <!-- DENMARK (~56N, 10E -> 528,94) -->
+  <path class="cg-map-region" id="region-denmark" data-region="Denmark"
+    d="M521,88 L529,85 L535,89 L534,97 L526,100 L519,96 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Denmark</title></path>
+
+  <!-- ===================================================================
+       MIDDLE EAST / NORTH AFRICA
+  =================================================================== -->
+
+  <!-- MOROCCO (~32N, -5W -> 486,161) -->
+  <path class="cg-map-region" id="region-morocco" data-region="Morocco"
+    d="M474,152 L488,148 L498,152 L498,164 L488,170 L474,167 L468,160 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Morocco</title></path>
+
+  <!-- EGYPT (~27N, 29E -> 581,175) -->
+  <path class="cg-map-region" id="region-egypt" data-region="Egypt"
+    d="M566,164 L582,159 L596,163 L599,175 L595,188 L580,192 L566,188 L559,176 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Egypt</title></path>
+
+  <!-- SAUDI ARABIA (~24N, 45E -> 625,183) -->
+  <path class="cg-map-region" id="region-saudi-arabia" data-region="Saudi Arabia"
+    d="M601,171 L622,166 L640,168 L650,179 L647,195 L634,204 L616,207 L600,202 L592,189 L594,176 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Saudi Arabia</title></path>
+
+  <!-- IRAN (~32N, 53E -> 647,161) -->
+  <path class="cg-map-region" id="region-iran" data-region="Iran"
+    d="M622,148 L643,143 L663,146 L672,158 L669,172 L657,180 L640,182 L624,176 L615,163 L617,151 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Iran</title></path>
+
+  <!-- ISRAEL (~31.5N, 35.2E -> 597,163) small -->
+  <path class="cg-map-region" id="region-israel" data-region="Israel"
+    d="M591,157 L600,157 L603,166 L596,171 L589,167 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Israel</title></path>
+
+  <!-- PALESTINE (~31.9N, 35.2E -> ~598,160) min-size, offset right+below Israel -->
+  <path class="cg-map-region" id="region-palestine" data-region="Palestine"
+    d="M601,168 L610,168 L610,177 L601,177 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Palestine</title></path>
+
+  <!-- LEBANON (~33.9N, 35.9E -> 600,155) min-size -->
+  <path class="cg-map-region" id="region-lebanon" data-region="Lebanon"
+    d="M596,149 L605,149 L605,158 L596,158 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Lebanon</title></path>
+
+  <!-- ===================================================================
+       AFRICA: specific country patches
+  =================================================================== -->
+
+  <!-- NIGERIA (~9N, 8E -> 522,228) -->
+  <path class="cg-map-region" id="region-nigeria" data-region="Nigeria"
+    d="M508,218 L524,213 L536,217 L538,230 L531,241 L516,243 L504,237 L502,224 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Nigeria</title></path>
+
+  <!-- SOUTH AFRICA (~-29S, 25E -> 569,330) -->
+  <path class="cg-map-region" id="region-south-africa" data-region="South Africa"
+    d="M553,320 L571,315 L586,320 L589,333 L582,345 L566,350 L551,344 L543,332 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>South Africa</title></path>
+
+  <!-- ===================================================================
+       ASIA: large/medium
+  =================================================================== -->
+
+  <!-- INDIA (~21N, 79E -> 719,192) -->
+  <path class="cg-map-region" id="region-india" data-region="India"
+    d="M698,166 L720,160 L736,164 L743,178 L740,194 L732,208 L720,217 L707,211 L698,196 L696,180 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>India</title></path>
+
+  <!-- CHINA (~35N, 105E -> 792,153) -->
+  <path class="cg-map-region" id="region-china" data-region="China"
+    d="M752,120 L778,113 L808,112 L828,119 L837,132 L833,148 L818,157 L798,161 L775,158 L756,150 L744,138 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>China</title></path>
+
+  <!-- AFGHANISTAN (~33N, 65E -> 681,158) -->
+  <path class="cg-map-region" id="region-afghanistan" data-region="Afghanistan"
+    d="M661,146 L679,140 L697,143 L706,154 L703,167 L690,173 L673,170 L660,160 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Afghanistan</title></path>
+
+  <!-- PAKISTAN (~30N, 69E -> 692,167) -->
+  <path class="cg-map-region" id="region-pakistan" data-region="Pakistan"
+    d="M668,153 L690,148 L708,152 L714,164 L710,178 L695,183 L677,179 L665,167 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Pakistan</title></path>
+
+  <!-- INDONESIA (~-5S, 117E -> 825,264) schematic W-E block -->
+  <path class="cg-map-region" id="region-indonesia" data-region="Indonesia"
+    d="M790,256 L816,250 L844,250 L862,256 L864,266 L852,272 L824,273 L795,269 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Indonesia</title></path>
+
+  <!-- PHILIPPINES (~13N, 122E -> 839,214) -->
+  <path class="cg-map-region" id="region-philippines" data-region="Philippines"
+    d="M830,204 L842,200 L849,206 L847,219 L838,225 L829,219 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Philippines</title></path>
+
+  <!-- PAPUA NEW GUINEA (~-6S, 147E -> 908,267) -->
+  <path class="cg-map-region" id="region-papua-new-guinea" data-region="Papua New Guinea"
+    d="M895,257 L913,252 L924,257 L922,268 L908,272 L893,268 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Papua New Guinea</title></path>
+
+  <!-- JAPAN (~36N, 138E -> 883,150) elongated N-S -->
+  <path class="cg-map-region" id="region-japan" data-region="Japan"
+    d="M876,139 L886,134 L893,141 L891,154 L884,160 L876,154 L873,144 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Japan</title></path>
+
+  <!-- NORTH KOREA (~40N, 127E -> 853,139) -->
+  <path class="cg-map-region" id="region-north-korea" data-region="North Korea"
+    d="M842,129 L856,126 L864,132 L862,143 L849,146 L840,140 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>North Korea</title></path>
+
+  <!-- SOUTH KOREA (~36N, 128E -> 856,150) -->
+  <path class="cg-map-region" id="region-south-korea" data-region="South Korea"
+    d="M847,144 L860,141 L866,148 L862,157 L849,159 L843,152 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>South Korea</title></path>
+
+  <!-- HONG KONG (~22.3N, 114.2E -> 817,188) min-size -->
+  <path class="cg-map-region" id="region-hong-kong" data-region="Hong Kong"
+    d="M813,184 L822,184 L822,193 L813,193 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Hong Kong</title></path>
+
+  <!-- SINGAPORE (~1.3N, 103.8E -> 788,247) min-size -->
+  <path class="cg-map-region" id="region-singapore" data-region="Singapore"
+    d="M784,243 L793,243 L793,252 L784,252 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Singapore</title></path>
+
+  <!-- SRI LANKA (~8N, 81E -> 725,228) min-size -->
+  <path class="cg-map-region" id="region-sri-lanka" data-region="Sri Lanka"
+    d="M721,224 L730,224 L730,233 L721,233 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Sri Lanka</title></path>
+
+  <!-- ===================================================================
+       OCEANIA
+  =================================================================== -->
+
+  <!-- AUSTRALIA (~-25S, 134E -> 872,319) -->
+  <path class="cg-map-region" id="region-australia" data-region="Australia"
+    d="M832,294 L858,286 L882,283 L903,288 L915,300 L918,316 L910,330 L896,340 L878,344 L860,340 L844,330 L833,316 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Australia</title></path>
+
+  <!-- NEW ZEALAND (~-42S, 171E -> 975,367) -->
+  <path class="cg-map-region" id="region-new-zealand" data-region="New Zealand"
+    d="M967,357 L977,351 L985,357 L986,369 L979,376 L969,374 L963,366 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>New Zealand</title></path>
+
+  <!-- ===================================================================
+       BRITISH ISLES: Great Britain bounding patch first, nations on top
+  =================================================================== -->
+
+  <!-- GREAT BRITAIN (~54N, -2W -> 494,100) whole-island outline -->
+  <path class="cg-map-region" id="region-great-britain" data-region="Great Britain"
+    d="M480,78 L490,73 L501,75 L506,84 L504,94 L502,105 L500,115 L494,121 L485,122 L477,116 L474,106 L475,96 L476,86 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Great Britain</title></path>
+
+  <!-- SCOTLAND (~57N, -4W -> 489,92) -->
+  <path class="cg-map-region" id="region-scotland" data-region="Scotland"
+    d="M481,78 L489,74 L498,76 L502,84 L498,93 L489,96 L481,92 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Scotland</title></path>
+
+  <!-- ENGLAND (~52N, -1W -> 497,106) -->
+  <path class="cg-map-region" id="region-england" data-region="England"
+    d="M481,94 L493,91 L503,93 L506,103 L503,113 L496,118 L487,118 L480,112 L478,102 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>England</title></path>
+
+  <!-- WALES (~52N, -3.5W -> 491,106) small patch -->
+  <path class="cg-map-region" id="region-wales" data-region="Wales"
+    d="M477,100 L486,97 L491,103 L489,112 L480,114 L474,108 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Wales</title></path>
+
+  <!-- NORTHERN IRELAND (~54.8N, -6.4W -> 482,94) small patch -->
+  <path class="cg-map-region" id="region-northern-ireland" data-region="Northern Ireland"
+    d="M474,88 L483,85 L489,90 L486,97 L477,99 L471,94 Z"
+    fill="#e8e8e8" fill-opacity="0.0" stroke="#ffffff" stroke-width="1.5"
+  ><title>Northern Ireland</title></path>
+
+  <!-- ===================================================================
+       TEXT LABELS (key regions only)
+  =================================================================== -->
+  <text x="875" y="318" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#222" pointer-events="none" class="cg-map-label">Australia</text>
+  <text x="243" y="142" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#222" pointer-events="none" class="cg-map-label">United States</text>
+  <text x="513" y="270" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#222" pointer-events="none" class="cg-map-label">Africa</text>
+  <text x="792" y="140" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#222" pointer-events="none" class="cg-map-label">China</text>
+  <text x="719" y="194" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#222" pointer-events="none" class="cg-map-label">India</text>
+  <text x="690" y="75" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#222" pointer-events="none" class="cg-map-label">Russia</text>
+  <text x="350" y="290" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#222" pointer-events="none" class="cg-map-label">Brazil</text>
+  <text x="330" y="330" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#222" pointer-events="none" class="cg-map-label">S.America</text>
+
+</svg>

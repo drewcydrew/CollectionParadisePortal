@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Login</h1>
+  </header>
+  
+  <main>
+    <div class="login-container">
+      <div class="login-header">
+        <h2>Access Required</h2>
+        <p>Sign in with your Firebase account to access the data management interface.</p>
+      </div>
+      
+      <form class="login-form" id="loginForm">
+        <div class="form-group">
+          <label for="email">Email:</label>
+          <input type="email" id="email" name="email" required autofocus autocomplete="email">
+        </div>
+        
+        <div class="form-group">
+          <label for="password">Password:</label>
+          <input type="password" id="password" name="password" required autocomplete="current-password">
+        </div>
+
+        <button type="button" class="forgot-password-link" id="forgotPasswordBtn">Forgot password?</button>
+
+        <button type="submit" class="login-btn" id="loginBtn">Sign In</button>
+
+        <div class="login-divider"><span>or</span></div>
+
+        <button type="button" class="google-btn" id="googleSignInBtn">
+          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
+            <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/>
+            <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/>
+            <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/>
+          </svg>
+          Continue with Google
+        </button>
+
+        <div id="errorMessage" class="error-message" style="display: none;"></div>
+        <div id="successMessage" class="success-message" style="display: none;"></div>
+      </form>
+    </div>
+  </main>
+  
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+  
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, GoogleAuthProvider, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+
+    const loginForm = document.getElementById('loginForm');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const loginBtn = document.getElementById('loginBtn');
+    const errorMessage = document.getElementById('errorMessage');
+    const successMessage = document.getElementById('successMessage');
+    const urlParams = new URLSearchParams(window.location.search);
+    const returnUrl = urlParams.get('returnUrl');
+
+    let firebaseAuth = null;
+    let bridgeInProgress = false;
+    let bridgeCompleted = false;
+
+    function setLoading(isLoading) {
+      loginBtn.disabled = isLoading;
+      loginBtn.textContent = isLoading ? 'Signing in...' : 'Sign In';
+      const googleBtn = document.getElementById('googleSignInBtn');
+      if (googleBtn) googleBtn.disabled = isLoading;
+    }
+
+    function showError(message) {
+      hideSuccess();
+      errorMessage.textContent = message;
+      errorMessage.style.display = 'block';
+    }
+
+    function hideError() {
+      errorMessage.textContent = '';
+      errorMessage.style.display = 'none';
+    }
+
+    function showSuccess(message) {
+      hideError();
+      successMessage.textContent = message;
+      successMessage.style.display = 'block';
+    }
+
+    function hideSuccess() {
+      successMessage.textContent = '';
+      successMessage.style.display = 'none';
+    }
+
+    function mapFirebaseError(error) {
+      switch (error?.code) {
+        case 'auth/invalid-email':
+          return 'Enter a valid email address.';
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+        case 'auth/invalid-credential':
+          return 'Invalid email or password.';
+        case 'auth/user-disabled':
+          return 'This account is disabled.';
+        case 'auth/too-many-requests':
+          return 'Too many login attempts. Please wait and try again.';
+        case 'auth/network-request-failed':
+          return 'Network error while signing in. Check your connection and try again.';
+        default:
+          return error?.message || 'Login failed. Please try again.';
+      }
+    }
+
+    async function loadFirebaseConfig() {
+      const response = await fetch('/api/firebase-config');
+      const result = await response.json();
+
+      if (!response.ok || !result?.success || !result?.config?.apiKey || !result?.config?.authDomain) {
+        throw new Error('Firebase config is missing or invalid. Set FIREBASE_API_KEY and FIREBASE_AUTH_DOMAIN.');
+      }
+
+      return result.config;
+    }
+
+    async function bridgeFirebaseSession(user) {
+      if (!firebaseAuth || bridgeInProgress || bridgeCompleted) {
+        return;
+      }
+
+      bridgeInProgress = true;
+      setLoading(true);
+
+      try {
+        const idToken = await user.getIdToken(true);
+        const response = await fetch('/api/login/firebase', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ idToken })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          if (response.status === 403) {
+            try {
+              await signOut(firebaseAuth);
+            } catch (signOutError) {
+              console.warn('Unable to clear denied Firebase session:', signOutError);
+            }
+          }
+          throw new Error(result.message || 'Unable to create a server session from Firebase.');
+        }
+
+        bridgeCompleted = true;
+        window.location.href = returnUrl || '/';
+      } catch (error) {
+        console.error('Session bridge error:', error);
+        bridgeInProgress = false;
+        bridgeCompleted = false;
+        setLoading(false);
+        showError(error.message || 'Login failed. Please try again.');
+      }
+    }
+
+    async function handleForgotPassword() {
+      const email = emailInput.value.trim();
+      if (!email) {
+        showError('Enter your email address above, then click Forgot password.');
+        return;
+      }
+      if (!firebaseAuth) return;
+
+      const btn = document.getElementById('forgotPasswordBtn');
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+      hideError();
+      hideSuccess();
+
+      try {
+        await sendPasswordResetEmail(firebaseAuth, email);
+        showSuccess('Password reset email sent — check your inbox.');
+      } catch (error) {
+        showError(mapFirebaseError(error));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Forgot password?';
+      }
+    }
+
+    async function handleGoogleSignIn() {
+      if (!firebaseAuth || bridgeInProgress || bridgeCompleted) return;
+      hideError();
+      hideSuccess();
+      setLoading(true);
+
+      try {
+        const result = await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
+        await bridgeFirebaseSession(result.user);
+      } catch (error) {
+        // ignore user-dismissed popup without showing an error
+        if (error?.code !== 'auth/popup-closed-by-user' && error?.code !== 'auth/cancelled-popup-request') {
+          showError(mapFirebaseError(error));
+        }
+        setLoading(false);
+      }
+    }
+
+    async function initializeFirebaseLogin() {
+      try {
+        const firebaseConfig = await loadFirebaseConfig();
+        const app = initializeApp(firebaseConfig);
+        firebaseAuth = getAuth(app);
+
+        loginForm.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          hideError();
+          setLoading(true);
+
+          const email = emailInput.value.trim();
+          const password = passwordInput.value;
+
+          try {
+            const credential = await signInWithEmailAndPassword(firebaseAuth, email, password);
+            await bridgeFirebaseSession(credential.user);
+          } catch (error) {
+            console.error('Login error:', error);
+            setLoading(false);
+            showError(mapFirebaseError(error));
+          }
+        });
+
+        document.getElementById('forgotPasswordBtn').addEventListener('click', handleForgotPassword);
+        document.getElementById('googleSignInBtn').addEventListener('click', handleGoogleSignIn);
+      } catch (error) {
+        console.error('Firebase initialization error:', error);
+        showError(error.message || 'Firebase login is not available right now.');
+        setLoading(false);
+        loginBtn.disabled = true;
+      }
+    }
+
+    initializeFirebaseLogin();
+  </script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BISAC Keyword Map - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const themeKey = 'collection-paradise-theme';
+
+      const themeFromStorage = () => {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          if (saved === 'light' || saved === 'dark') {
+            return saved;
+          }
+        } catch (_error) {
+          // Ignore storage access issues and fall back to system preference.
+        }
+
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      };
+
+      document.documentElement.setAttribute('data-theme', themeFromStorage());
+
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-bisac-map');
+      }
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === themeKey && (event.newValue === 'light' || event.newValue === 'dark')) {
+          document.documentElement.setAttribute('data-theme', event.newValue);
+        }
+      });
+
+      window.addEventListener('message', (event) => {
+        const data = event.data;
+        if (data && data.type === 'theme-change' && (data.theme === 'light' || data.theme === 'dark')) {
+          document.documentElement.setAttribute('data-theme', data.theme);
+        }
+      });
+    })();
+  </script>
+  <style>
+    .embed-bisac-map body {
+      padding-bottom: 0;
+    }
+    .embed-bisac-map header,
+    .embed-bisac-map footer {
+      display: none;
+    }
+    .embed-bisac-map main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.25rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - BISAC Keyword Map</h1>
+    <nav class="nav-primary">
+      <button onclick="window.location.href='/'" class="nav-btn">← Back to Main</button>
+      <button id="themeToggleBtn" class="nav-btn theme-toggle" type="button" aria-label="Toggle dark mode" aria-pressed="false">
+        <span class="theme-toggle-icon" aria-hidden="true">🌙</span>
+        <span class="theme-toggle-label">Dark</span>
+      </button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active">
+      <h2>BISAC Categories</h2>
+
+      <div class="stats-container">
+        <div class="stat-box">
+          <h3>Total Entries</h3>
+          <div id="bisacMapTotalCount" class="stat-value">Loading...</div>
+        </div>
+        <div class="stat-box">
+          <h3>Unique Categories</h3>
+          <div id="bisacMapCategoryCount" class="stat-value">Loading...</div>
+        </div>
+        <div class="stat-box">
+          <h3>Showing</h3>
+          <div id="bisacMapShowingCount" class="stat-value">-</div>
+        </div>
+      </div>
+
+      <div class="results-section">
+        <h3>Categories</h3>
+
+        <div style="display: flex; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap;">
+          <div id="bisacMapResultsInfo" style="color: var(--text-secondary); font-size: 0.9rem;">Loading...</div>
+          <button id="refreshBisacMapBtn" style="padding: 0.5rem 1rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-primary);">🔄 Refresh</button>
+        </div>
+
+        <div style="margin-bottom: 1rem;">
+          <input type="text" id="bisacCategorySearchInput" placeholder="Search categories…"
+            style="padding: 0.4rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; width: 280px;" />
+        </div>
+
+        <div class="table-wrapper">
+          <table id="bisacMapTable">
+            <thead>
+              <tr>
+                <th class="sortable" data-sort="category">Category <span class="sort-arrow"></span></th>
+                <th class="sortable" data-sort="code">Code <span class="sort-arrow"></span></th>
+                <th class="sortable" data-sort="type">Type <span class="sort-arrow"></span></th>
+                <th class="sortable" data-sort="age">Age <span class="sort-arrow"></span></th>
+                <th class="sortable" data-sort="count">Keywords <span class="sort-arrow"></span></th>
+                <th style="width: 80px; text-align: center;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="bisacMapBody">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Add Category form -->
+      <div style="border: 1px solid var(--border-primary); border-radius: 6px; overflow: hidden; margin: 1.5rem 0;">
+        <button id="toggleAddCategoryBtn"
+          style="width: 100%; text-align: left; padding: 0.55rem 0.9rem; background: var(--bg-tertiary); border: none; cursor: pointer; color: var(--text-primary); font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center;">
+          <span>➕ Add New Category</span>
+          <span id="toggleAddCategoryArrow" style="font-size: 0.75rem;">▶</span>
+        </button>
+        <div id="addCategoryBody" style="display: none; padding: 0.9rem;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+            <div>
+              <label for="newCategoryCode" style="display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Code <span style="color: var(--error-color, #ef4444);">*</span></label>
+              <input type="text" id="newCategoryCode" maxlength="9" placeholder="e.g. FIC028000"
+                style="width: 100%; padding: 0.45rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; box-sizing: border-box; font-family: monospace;" />
+            </div>
+            <div>
+              <label for="newCategoryName" style="display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Category Name <span style="color: var(--error-color, #ef4444);">*</span></label>
+              <input type="text" id="newCategoryName" maxlength="255" placeholder="e.g. FICTION / Mystery &amp; Detective"
+                style="width: 100%; padding: 0.45rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; box-sizing: border-box;" />
+            </div>
+            <div>
+              <label for="newCategoryType" style="display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Type <span style="color: var(--text-secondary); font-size: 0.8rem;">(optional)</span></label>
+              <input type="text" id="newCategoryType" maxlength="50" placeholder="e.g. FICTION"
+                style="width: 100%; padding: 0.45rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; box-sizing: border-box;" />
+            </div>
+            <div>
+              <label for="newCategoryAge" style="display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Age <span style="color: var(--text-secondary); font-size: 0.8rem;">(optional)</span></label>
+              <input type="text" id="newCategoryAge" maxlength="50" placeholder="e.g. ADULT"
+                style="width: 100%; padding: 0.45rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; box-sizing: border-box;" />
+            </div>
+          </div>
+          <div id="addCategoryError"
+            style="display: none; color: var(--error-color, #ef4444); font-size: 0.9rem; margin-bottom: 0.75rem;"></div>
+          <div style="display: flex; gap: 0.5rem;">
+            <button id="addCategoryBtn" class="action-btn" style="padding: 0.45rem 1rem;">Add Category</button>
+            <button id="clearAddCategoryBtn"
+              style="padding: 0.45rem 1rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-secondary); font-size: 0.9rem;">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="upload-section">
+        <div class="action-container">
+          <div class="upload-options">
+            <h4>Reload Server Cache</h4>
+            <button id="reloadBisacMapBtn" class="action-btn secondary" style="display: block; width: 100%;">
+              <span class="btn-icon">🔄</span> Reload from Database
+            </button>
+            <div class="sharepoint-config">
+              Clears the server-side cache and re-reads bisac_keyword_map
+            </div>
+          </div>
+          <div class="upload-options" id="bisacMapReloadStatus" style="display: none;">
+            <div id="bisacMapReloadResult"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script>
+    (function() {
+      const themeKey = 'collection-paradise-theme';
+
+      function applyTheme(theme) {
+        const normalizedTheme = theme === 'dark' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', normalizedTheme);
+
+        const themeToggleBtn = document.getElementById('themeToggleBtn');
+        if (!themeToggleBtn) {
+          return;
+        }
+
+        const icon = themeToggleBtn.querySelector('.theme-toggle-icon');
+        const label = themeToggleBtn.querySelector('.theme-toggle-label');
+        const isDark = normalizedTheme === 'dark';
+
+        themeToggleBtn.setAttribute('aria-pressed', String(isDark));
+        themeToggleBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+
+        if (icon) {
+          icon.textContent = isDark ? '☀️' : '🌙';
+        }
+
+        if (label) {
+          label.textContent = isDark ? 'Light' : 'Dark';
+        }
+      }
+
+      const themeToggleBtn = document.getElementById('themeToggleBtn');
+      if (themeToggleBtn) {
+        themeToggleBtn.addEventListener('click', function() {
+          const currentTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+          const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
+
+          try {
+            localStorage.setItem(themeKey, nextTheme);
+          } catch (_error) {
+            console.warn('Unable to save theme preference:', _error);
+          }
+
+          applyTheme(nextTheme);
+          window.parent.postMessage({ type: 'theme-change', theme: nextTheme }, '*');
+        });
+      }
+
+      const activeTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      applyTheme(activeTheme);
+    })();
+  </script>
+  <script src="/bisac-map.js"></script>
+</body>
+</html>

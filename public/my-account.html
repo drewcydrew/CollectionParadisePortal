@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Account - Collection Paradise</title>
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const themeKey = 'collection-paradise-theme';
+      const storedTheme = (() => {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          if (saved === 'light' || saved === 'dark') {
+            return saved;
+          }
+        } catch (_error) {
+          // Ignore storage access errors and fall back to system preference.
+        }
+
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      })();
+
+      document.documentElement.setAttribute('data-theme', storedTheme);
+
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-my-account');
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .embed-my-account body {
+      padding-bottom: 0;
+    }
+    .embed-my-account header,
+    .embed-my-account footer {
+      display: none;
+    }
+    .embed-my-account main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.25rem;
+    }
+    .account-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .account-card {
+      border: 1px solid var(--border-primary, #d9d9d9);
+      border-radius: 6px;
+      padding: 0.75rem;
+      background: var(--bg-secondary, #fff);
+    }
+    .account-label {
+      font-size: 0.85rem;
+      color: var(--text-secondary, #666);
+      margin-bottom: 0.3rem;
+    }
+    .account-value {
+      font-size: 0.95rem;
+      color: var(--text-primary, #111);
+      font-family: monospace;
+      word-break: break-word;
+    }
+    .account-tools {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - My Account</h1>
+    <nav class="nav-primary">
+      <button id="mainMenuBtn" class="nav-btn">Back to Main</button>
+      <button id="themeToggleBtn" class="nav-btn theme-toggle" type="button" aria-label="Toggle dark mode" aria-pressed="false">
+        <span class="theme-toggle-icon" aria-hidden="true">🌙</span>
+        <span class="theme-toggle-label">Dark</span>
+      </button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active my-account-page">
+      <h2>My Account</h2>
+
+      <div class="account-tools">
+        <button id="refreshMyAccountBtn" class="action-btn">Refresh</button>
+        <span id="myAccountStatus" class="my-account-status"></span>
+      </div>
+
+      <div class="results-section">
+        <h3>Profile</h3>
+        <div class="account-grid">
+          <div class="account-card">
+            <div class="account-label">Display Name</div>
+            <div id="myAccountDisplayName" class="account-value">Loading...</div>
+            <div class="display-name-tools">
+              <input id="myAccountDisplayNameInput" type="text" maxlength="120" class="display-name-input" style="display: none;" placeholder="Enter display name">
+              <button id="editDisplayNameBtn" class="action-btn action-btn-sm">Edit</button>
+              <button id="saveDisplayNameBtn" class="action-btn action-btn-sm" style="display: none;">Save</button>
+              <button id="cancelDisplayNameBtn" class="action-btn secondary action-btn-sm" style="display: none;">Cancel</button>
+            </div>
+            <div id="myAccountDisplayNameEditStatus" class="my-account-inline-status"></div>
+          </div>
+          <div class="account-card">
+            <div class="account-label">Email</div>
+            <div id="myAccountEmail" class="account-value">Loading...</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="results-section">
+        <h3>Gardens I Created</h3>
+        <div class="my-account-filter-row">
+          <input type="checkbox" id="myAccountIncludeDeletedGardensCheckbox">
+          <label for="myAccountIncludeDeletedGardensCheckbox">Include Deleted Gardens</label>
+        </div>
+        <div id="myGardensInfo">Loading gardens...</div>
+        <div class="table-wrapper">
+          <table id="myGardensTable" class="my-account-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Visibility</th>
+                <th>Crops</th>
+                <th>Created</th>
+                <th>Edited</th>
+                <th>Deleted</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="results-section">
+        <h3>Crops I Created</h3>
+        <div class="my-account-filter-row">
+          <input type="checkbox" id="myAccountIncludeDeletedCropsCheckbox">
+          <label for="myAccountIncludeDeletedCropsCheckbox">Include Deleted Crops</label>
+        </div>
+        <div id="myCropsInfo">Loading crops...</div>
+        <div class="table-wrapper">
+          <table id="myCropsTable" class="my-account-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Books</th>
+                <th>Image</th>
+                <th>Created</th>
+                <th>Edited</th>
+                <th>Deleted</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="results-section">
+        <h3>Gardens Shared With Me</h3>
+        <div id="mySharedGardensInfo">Loading shared gardens...</div>
+        <div class="table-wrapper">
+          <table id="mySharedGardensTable" class="my-account-table">
+            <thead>
+              <tr>
+                <th>Garden ID</th>
+                <th>Name</th>
+                <th>Created By</th>
+                <th>Visibility</th>
+                <th>Crops</th>
+                <th>Created</th>
+                <th>Edited</th>
+                <th>Deleted</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script src="/my-account.js"></script>
+
+  <!-- Share Garden Modal -->
+  <div id="shareGardenModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center;">
+    <div style="background:var(--bg-secondary, #fff); border:1px solid var(--border-primary, #ccc); border-radius:8px; padding:1.5rem; width:min(480px,90vw); max-height:80vh; overflow-y:auto; box-shadow:0 4px 20px rgba(0,0,0,0.3);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h3 style="margin:0;">Share Garden: <span id="shareGardenName" style="color:var(--accent-primary);"></span></h3>
+        <button id="closeShareModalBtn" style="background:none; border:none; font-size:1.5rem; cursor:pointer; color:var(--text-primary); line-height:1;" aria-label="Close">&times;</button>
+      </div>
+
+      <section style="margin-bottom:1.25rem;">
+        <h4 style="margin:0 0 0.5rem;">Current shares</h4>
+        <ul id="currentSharesList" style="list-style:none; margin:0; padding:0; min-height:2rem;">
+          <li id="sharesLoadingMsg" style="color:var(--text-muted, #888); font-size:0.9rem;">Loading...</li>
+        </ul>
+      </section>
+
+      <section>
+        <h4 style="margin:0 0 0.5rem;">Add share</h4>
+        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+          <select id="shareUserSelect" style="flex:1; min-width:150px; padding:0.4rem 0.5rem; border:1px solid var(--border-primary, #ccc); border-radius:4px; background:var(--bg-primary, #fff); color:var(--text-primary);">
+            <option value="">- Select a user -</option>
+          </select>
+          <button id="addShareBtn" style="padding:0.4rem 0.9rem; cursor:pointer; background:var(--accent-primary, #3498db); color:#fff; border:none; border-radius:4px; font-size:0.9rem;">Share</button>
+        </div>
+        <p id="shareErrorMsg" style="margin:0.4rem 0 0; color:var(--danger-color, #e74c3c); font-size:0.85rem; display:none;"></p>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

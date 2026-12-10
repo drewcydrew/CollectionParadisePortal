@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Item Details — Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const themeKey = 'collection-paradise-theme';
+
+      const themeFromStorage = () => {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          if (saved === 'light' || saved === 'dark') {
+            return saved;
+          }
+        } catch (_error) {
+          // Ignore storage access issues and fall back to the system preference.
+        }
+
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      };
+
+      document.documentElement.setAttribute('data-theme', themeFromStorage());
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === themeKey && (event.newValue === 'light' || event.newValue === 'dark')) {
+          document.documentElement.setAttribute('data-theme', event.newValue);
+        }
+      });
+
+      window.addEventListener('message', (event) => {
+        const data = event.data;
+        if (data && data.type === 'theme-change' && (data.theme === 'light' || data.theme === 'dark')) {
+          document.documentElement.setAttribute('data-theme', data.theme);
+        }
+      });
+    })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    /* Split-point slider */
+    .split-stats-row {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .split-stat {
+      flex: 1;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-primary);
+      border-radius: 0.5rem;
+      padding: 0.6rem 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+    .split-stat-right { text-align: right; }
+    .split-stat-count {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1;
+    }
+    .split-stat-period {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      min-height: 1em;
+    }
+    .split-stat-dir {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-top: 0.1rem;
+      opacity: 0.7;
+    }
+    .split-slider-wrapper {
+      position: relative;
+      padding-top: 2.5rem;
+    }
+    .split-track-bg {
+      position: absolute;
+      left: 0; right: 0;
+      top: calc(2.5rem + 8px);
+      height: 4px;
+      background: var(--bg-tertiary, #E0E0E0);
+      border-radius: 2px;
+      pointer-events: none;
+    }
+    .split-track-fill {
+      position: absolute;
+      left: 0;
+      top: calc(2.5rem + 8px);
+      height: 4px;
+      background: var(--accent-primary);
+      opacity: 0.4;
+      border-radius: 2px 0 0 2px;
+      pointer-events: none;
+    }
+    .split-slider {
+      display: block;
+      width: 100%;
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      height: 20px;
+      padding: 0; margin: 0;
+      cursor: pointer;
+      outline: none;
+      position: relative;
+      z-index: 2;
+    }
+    .split-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--accent-primary, #0A0A0A);
+      border: 2px solid var(--bg-primary, #fff);
+      box-shadow: 0 1px 5px rgba(0,0,0,0.3);
+      cursor: grab;
+    }
+    .split-slider::-webkit-slider-runnable-track {
+      background: transparent;
+      height: 4px;
+    }
+    .split-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent-primary, #0A0A0A);
+      border: 2px solid var(--bg-primary, #fff);
+      box-shadow: 0 1px 5px rgba(0,0,0,0.3);
+      cursor: grab;
+    }
+    .split-slider::-moz-range-track { background: transparent; height: 4px; }
+    .split-bubble-label {
+      position: absolute;
+      top: 0;
+      transform: translateX(-50%);
+      background: var(--accent-primary, #0A0A0A);
+      color: var(--bg-primary, #fff);
+      padding: 0.22rem 0.6rem;
+      border-radius: 0.75rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .split-bubble-label::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 5px solid transparent;
+      border-top-color: var(--accent-primary, #0A0A0A);
+    }
+    .title-presence-panels {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .title-presence-panels .results-section {
+      min-width: 0;
+      margin-bottom: 0;
+    }
+    .subject-panels {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .subject-panels .results-section {
+      min-width: 0;
+      margin-bottom: 0;
+    }
+    .metadata-isbn-section + .metadata-isbn-section {
+      border-top: 1px solid var(--border-primary);
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+    }
+    .metadata-isbn-section h4 {
+      margin: 0 0 0.5rem;
+    }
+    .metadata-isbn-section ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    @media (max-width: 700px) {
+      .title-presence-panels,
+      .subject-panels {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Item Details</h1>
+    <nav class="nav-primary">
+      <button onclick="history.back()" class="nav-btn">&#8592; Back</button>
+      <button onclick="window.location.href='/'" class="nav-btn">Home</button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="loadingMessage" class="section active">
+      <div class="no-selection-message">
+        <p>Loading item details&#8230;</p>
+      </div>
+    </div>
+
+    <div id="itemDetailsContent" style="display:none;">
+
+      <!-- Summary stat boxes -->
+      <div class="stats-container">
+        <div class="stat-box">
+          <h3>Item Barcode</h3>
+          <div id="detailsBarcode" class="stat-value">-</div>
+        </div>
+        <div class="stat-box">
+          <h3>Library</h3>
+          <div id="detailsLibrary" class="stat-value">-</div>
+        </div>
+        <div class="stat-box">
+          <h3>Status</h3>
+          <div id="detailsStatus" class="stat-value">-</div>
+        </div>
+        <div class="stat-box">
+          <h3>Active From</h3>
+          <div id="detailsActivityRange" class="stat-value">-</div>
+        </div>
+        <div class="stat-box">
+          <h3>Share</h3>
+          <button id="copyLinkBtn" class="action-btn" style="margin:0;padding:0.5rem 1rem;font-size:0.9rem;">&#128203; Copy Link</button>
+        </div>
+      </div>
+
+      <!-- Book Information -->
+      <div class="results-section">
+        <h3>Book Information</h3>
+        <div class="table-wrapper">
+          <table id="detailsBookTable">
+            <thead>
+              <tr><th>Field</th><th>Value</th></tr>
+            </thead>
+            <tbody id="detailsBookBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ISBN Data -->
+      <div class="results-section">
+        <h3>ISBN Data</h3>
+        <div id="detailsIsbnInfo"></div>
+        <div class="table-wrapper">
+          <table id="detailsIsbnTable">
+            <thead>
+              <tr><th>ISBN</th><th>Catalog Flex ID</th></tr>
+            </thead>
+            <tbody id="detailsIsbnBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="title-presence-panels">
+        <section class="results-section" aria-labelledby="titleAvailabilityHeading">
+          <h3 id="titleAvailabilityHeading">Current Availability by Library</h3>
+          <div id="titleAvailabilityInfo"><p class="no-data-message">Loading availability&#8230;</p></div>
+          <div id="titleAvailabilityTableWrapper" class="table-wrapper" style="display:none;">
+            <table>
+              <thead>
+                <tr><th>Library</th><th>Available</th><th>On Loan</th></tr>
+              </thead>
+              <tbody id="titleAvailabilityBody"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="results-section" aria-labelledby="titleCheckoutHistoryHeading">
+          <h3 id="titleCheckoutHistoryHeading">Historic Checkouts by Location</h3>
+          <div id="titleCheckoutHistoryInfo"><p class="no-data-message">Loading checkout history&#8230;</p></div>
+          <div id="titleCheckoutHistoryTableWrapper" class="table-wrapper" style="display:none;">
+            <table>
+              <thead>
+                <tr><th>Location</th><th>Checkouts</th></tr>
+              </thead>
+              <tbody id="titleCheckoutHistoryBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div class="subject-panels">
+        <!-- Subject Data -->
+        <div class="results-section">
+          <h3>Subject Data</h3>
+          <div id="detailsSubjectInfo"></div>
+          <div class="table-wrapper">
+            <table id="detailsSubjectTable">
+              <thead>
+                <tr><th>Subject</th></tr>
+              </thead>
+              <tbody id="detailsSubjectBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ISBNdb Metadata Subjects -->
+        <div class="results-section">
+          <h3>Metadata Subjects</h3>
+          <div id="detailsMetadataSubjectsInfo"><p class="no-data-message">Loading metadata subjects&#8230;</p></div>
+          <div id="detailsMetadataSubjects"></div>
+        </div>
+      </div>
+
+      <!-- BISAC Classification -->
+      <div class="results-section">
+        <h3>
+          BISAC Classification
+          <button id="detailsGetBisacBtn" class="action-btn" style="margin-left:1rem;padding:0.3rem 0.9rem;font-size:0.85rem;vertical-align:middle;">Get BISAC</button>
+        </h3>
+        <div id="detailsBisacInfo"></div>
+        <div id="detailsBisacContent" class="table-wrapper">
+          <table id="detailsBisacTable">
+            <thead>
+              <tr><th>Field</th><th>Value</th></tr>
+            </thead>
+            <tbody id="detailsBisacBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Geographic Location -->
+      <div class="results-section">
+        <h3>
+          Geographic Location
+          <button id="detailsGetGeoBtn" class="action-btn" style="margin-left:1rem;padding:0.3rem 0.9rem;font-size:0.85rem;vertical-align:middle;">Get Geography</button>
+        </h3>
+        <div id="detailsGeoInfo"></div>
+        <div id="detailsGeoContent" class="table-wrapper">
+          <table id="detailsGeoTable">
+            <thead>
+              <tr><th>Field</th><th>Value</th></tr>
+            </thead>
+            <tbody id="detailsGeoBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- DEI Categories -->
+      <div class="results-section">
+        <h3>
+          DEI Categories
+          <button id="detailsGetDeiBtn" class="action-btn" style="margin-left:1rem;padding:0.3rem 0.9rem;font-size:0.85rem;vertical-align:middle;">Get DEI Categories</button>
+        </h3>
+        <div id="detailsDeiInfo"></div>
+        <div id="detailsDeiContent" class="table-wrapper">
+          <table id="detailsDeiTable">
+            <thead>
+              <tr><th>Field</th><th>Value</th></tr>
+            </thead>
+            <tbody id="detailsDeiBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Item Timeline -->
+      <div class="results-section">
+        <h3>Item Timeline</h3>
+        <div id="timelineInfo"></div>
+        <div id="timelineLegend" style="display:none;flex-wrap:wrap;gap:0.75rem;margin-bottom:0.5rem;padding-bottom:0.25rem;"></div>
+        <div id="timelineChartWrapper" style="position:relative;display:none;">
+          <canvas id="timelineChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Checkout History -->
+      <div class="results-section">
+        <h3>Checkout History</h3>
+        <div id="checkoutsInfo"></div>
+        <div id="checkoutsFilterContainer" style="display:none;">
+          <div class="filter-section" style="padding:0.5rem 0 0.75rem 0;">
+            <h4 style="margin:0 0 0.5rem 0;font-size:0.9rem;color:var(--text-secondary);">Filter by Transaction Type</h4>
+            <div class="filter-container">
+              <div id="checkoutsFilterBadges"></div>
+            </div>
+            <small class="filter-help">Click to select one type. Hold Ctrl to toggle individual types.</small>
+          </div>
+        </div>
+        <div id="checkoutsChartWrapper" style="position:relative;height:320px;display:none;margin-top:0.5rem;">
+          <canvas id="checkoutsChart"></canvas>
+        </div>
+
+        <!-- Per-location small-multiple charts -->
+        <div id="locationChartsSection" style="display:none;margin-top:1.5rem;">
+          <h4 style="margin:0 0 0.5rem 0;font-size:0.9rem;color:var(--text-secondary);">By Location</h4>
+          <div id="locationChartsContainer"></div>
+        </div>
+
+        <!-- Before / after split-point slider -->
+        <div id="checkoutsRangeContainer" style="display:none;margin-top:1.5rem;padding:0 0.25rem;">
+          <div class="split-stats-row">
+            <div class="split-stat">
+              <div class="split-stat-count" id="splitBeforeCount">—</div>
+              <div class="split-stat-period" id="splitBeforePeriod"></div>
+              <div class="split-stat-dir">before split</div>
+            </div>
+            <div class="split-stat split-stat-right">
+              <div class="split-stat-count" id="splitAfterCount">—</div>
+              <div class="split-stat-period" id="splitAfterPeriod"></div>
+              <div class="split-stat-dir">from split</div>
+            </div>
+          </div>
+          <div class="split-slider-wrapper" id="splitSliderWrapper">
+            <div class="split-track-bg"></div>
+            <div id="splitTrackFill" class="split-track-fill"></div>
+            <input type="range" id="checkoutsSplitSlider" class="split-slider" min="0" max="100" value="50" step="1">
+            <div id="splitBubbleLabel" class="split-bubble-label"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:0.3rem;font-size:0.8rem;color:var(--text-secondary);">
+            <span id="splitRangeStart"></span>
+            <span id="splitRangeEnd"></span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script src="/item-details.js"></script>
+</body>
+</html>

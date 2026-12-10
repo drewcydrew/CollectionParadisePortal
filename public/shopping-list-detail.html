@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acquisition Detail - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const themeKey = 'collection-paradise-theme';
+
+      const themeFromStorage = () => {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          if (saved === 'light' || saved === 'dark') {
+            return saved;
+          }
+        } catch (_error) {
+          // Ignore storage access issues and fall back to system preference.
+        }
+
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      };
+
+      document.documentElement.setAttribute('data-theme', themeFromStorage());
+
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-shopping-list-detail');
+      }
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === themeKey && (event.newValue === 'light' || event.newValue === 'dark')) {
+          document.documentElement.setAttribute('data-theme', event.newValue);
+        }
+      });
+
+      window.addEventListener('message', (event) => {
+        const data = event.data;
+        if (data && data.type === 'theme-change' && (data.theme === 'light' || data.theme === 'dark')) {
+          document.documentElement.setAttribute('data-theme', data.theme);
+        }
+      });
+    })();
+  </script>
+  <style>
+    .embed-shopping-list-detail body {
+      padding-bottom: 0;
+      overflow: hidden;
+    }
+    .embed-shopping-list-detail header,
+    .embed-shopping-list-detail footer {
+      display: none;
+    }
+    .embed-shopping-list-detail main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.25rem;
+      overflow: hidden;
+    }
+    .embed-shopping-list-detail .table-wrapper {
+      max-height: none;
+      overflow: visible;
+    }
+    .embed-shopping-list-detail .results-section,
+    .embed-shopping-list-detail .upload-section {
+      margin-bottom: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Acquisition Detail</h1>
+    <nav class="nav-primary">
+      <button id="backToShoppingListsHeaderBtn" class="nav-btn">← Back to Acquisitions</button>
+      <button id="mainMenuBtn" class="nav-btn">Main Menu</button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active">
+
+      <!-- No-list message shown when no ?list= param -->
+      <div id="sldNoList">
+        <div class="no-selection-message">
+          <p>No acquisition selected. Go back to Acquisitions to choose one.</p>
+          <button id="goToShoppingListsBtn"
+            style="padding: 0.75rem 1.5rem; margin-top: 1rem; cursor: pointer;">
+            Go to Acquisitions
+          </button>
+        </div>
+      </div>
+
+      <!-- Main content (hidden until a list is loaded) -->
+      <div id="sldContent" style="display: none;">
+
+        <div style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+          <button id="backToShoppingListsBtn"
+            style="padding: 0.4rem 0.9rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-secondary); font-size: 0.9rem;">
+            ← Back to Acquisitions
+          </button>
+          <button id="sldRefreshBtn"
+            style="padding: 0.4rem 0.9rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-primary); font-size: 0.9rem;">
+            🔄 Refresh
+          </button>
+          <button id="sldSearchListBtn"
+            style="padding: 0.4rem 0.9rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-primary); font-size: 0.9rem;">
+            🔎 Search list
+          </button>
+        </div>
+
+        <h2 id="sldListTitle" style="margin: 0 0 1rem;"></h2>
+
+        <div class="stats-container">
+          <div class="stat-box">
+            <h3>ISBNs in Acquisition</h3>
+            <div id="sldItemCount" class="stat-value">-</div>
+          </div>
+          <div class="stat-box">
+            <h3>Showing</h3>
+            <div id="sldShowingCount" class="stat-value">-</div>
+          </div>
+        </div>
+
+        <div id="sldSearchResultsSection" style="display: none; border: 1px solid var(--border-primary); border-radius: 6px; margin: 1.25rem 0 1rem 0; background: var(--bg-secondary);">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.8rem 0.9rem; border-bottom: 1px solid var(--border-primary);">
+            <h3 style="margin: 0; font-size: 1rem;">Book data search results</h3>
+            <button id="sldCloseSearchResultsBtn"
+              style="padding: 0.3rem 0.7rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-secondary); font-size: 0.8rem;">
+              Close
+            </button>
+          </div>
+          <div style="padding: 0.9rem;">
+            <div id="sldSearchStatus" style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem;">No search run yet.</div>
+            <div id="sldSearchSummary" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin-bottom: 0.9rem;"></div>
+            <div id="sldSearchResultsBody"></div>
+          </div>
+        </div>
+
+        <!-- Add ISBN form -->
+        <div style="border: 1px solid var(--border-primary); border-radius: 6px; overflow: hidden; margin: 1.5rem 0 1rem 0;">
+          <button id="toggleAddIsbnBtn"
+            style="width: 100%; text-align: left; padding: 0.55rem 0.9rem; background: var(--bg-tertiary); border: none; cursor: pointer; color: var(--text-primary); font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center;">
+            <span>➕ Add ISBN</span>
+            <span id="toggleAddIsbnArrow" style="font-size: 0.75rem;">▶</span>
+          </button>
+          <div id="addIsbnBody" style="display: none; padding: 0.9rem;">
+            <div style="display: grid; grid-template-columns: minmax(180px, 1.1fr) minmax(160px, 1fr) minmax(180px, 1.3fr) minmax(80px, 0.45fr) auto; gap: 0.75rem; align-items: end;">
+              <div>
+                <label for="newIsbnInput" style="display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.25rem;">ISBN <span style="color: var(--error-color, #ef4444);">*</span></label>
+                <input type="text" id="newIsbnInput" maxlength="50" placeholder="e.g. 9780141036137"
+                  style="width: 100%; padding: 0.45rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; box-sizing: border-box; font-family: monospace;" />
+              </div>
+              <div>
+                <label for="newAuthorInput" style="display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Author</label>
+                <input type="text" id="newAuthorInput" maxlength="255" placeholder="Author"
+                  style="width: 100%; padding: 0.45rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; box-sizing: border-box;" />
+              </div>
+              <div>
+                <label for="newTitleInput" style="display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Title</label>
+                <input type="text" id="newTitleInput" maxlength="255" placeholder="Title"
+                  style="width: 100%; padding: 0.45rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; box-sizing: border-box;" />
+              </div>
+              <div>
+                <label for="newQtyInput" style="display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Qty</label>
+                <input type="number" id="newQtyInput" min="1" step="1" placeholder="1"
+                  style="width: 100%; padding: 0.45rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; box-sizing: border-box;" />
+              </div>
+              <button id="addIsbnBtn" class="action-btn" style="padding: 0.45rem 1rem; white-space: nowrap;">+ Add ISBN</button>
+            </div>
+            <div id="addIsbnError" style="display: none; color: var(--error-color, #ef4444); font-size: 0.9rem; margin-top: 0.5rem;"></div>
+          </div>
+        </div>
+
+        <!-- Batch import form -->
+        <div style="border: 1px solid var(--border-primary); border-radius: 6px; overflow: hidden; margin: 1.5rem 0 1rem 0;">
+          <button id="toggleBatchBtn"
+            style="width: 100%; text-align: left; padding: 0.55rem 0.9rem; background: var(--bg-tertiary); border: none; cursor: pointer; color: var(--text-primary); font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center;">
+            <span>📋 Batch Import from Text</span>
+            <span id="toggleBatchArrow" style="font-size: 0.75rem;">▶</span>
+          </button>
+          <div id="batchImportBody" style="display: none; padding: 0.9rem;">
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0 0 0.75rem;">
+              Paste ISBNs below — one per line (or paste a single-column range from Excel). Lines longer than 50 characters or blank lines are ignored.
+            </p>
+            <textarea id="batchIsbnInput" rows="8" placeholder="9780141036137&#10;9780099510321&#10;9780330523578"
+              style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; font-family: monospace; box-sizing: border-box; resize: vertical;"></textarea>
+            <div id="batchPreview" style="font-size: 0.85rem; color: var(--text-secondary); margin: 0.5rem 0;"></div>
+            <div id="batchImportError" style="display: none; color: var(--error-color, #ef4444); font-size: 0.9rem; margin-bottom: 0.5rem;"></div>
+            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+              <button id="importBatchBtn" class="action-btn" disabled style="padding: 0.45rem 1rem;">⬆ Import ISBNs</button>
+              <button id="clearBatchBtn"
+                style="padding: 0.45rem 1rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-secondary); font-size: 0.9rem;">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- CSV Upload / Download -->
+        <div class="upload-section">
+          <div class="action-container">
+            <div class="upload-options">
+              <h4>Download CSV</h4>
+              <button id="sldDownloadBtn" class="action-btn secondary" style="display: block; width: 100%;">
+                <span class="btn-icon">⬇</span> Download as CSV
+              </button>
+              <div class="sharepoint-config">
+                Downloads all items in this list as a CSV file with ISBN, author, and title columns.
+              </div>
+            </div>
+
+            <div class="upload-options">
+              <h4>Upload CSV</h4>
+              <div style="margin-bottom: 0.5rem; display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+                <label style="display: flex; align-items: center; gap: 0.3rem; font-size: 0.9rem; cursor: pointer;">
+                  <input type="radio" name="csvUploadMode" value="append" checked id="csvModeAppend" />
+                  Append
+                </label>
+                <label style="display: flex; align-items: center; gap: 0.3rem; font-size: 0.9rem; cursor: pointer;">
+                  <input type="radio" name="csvUploadMode" value="replace" id="csvModeReplace" />
+                  Replace (deletes existing ISBNs first)
+                </label>
+              </div>
+              <input type="file" id="sldCsvInput" accept=".csv,.txt" style="font-size: 0.9rem; margin-bottom: 0.5rem;" />
+              <button id="sldUploadBtn" class="action-btn" style="display: block; width: 100%;" disabled>
+                <span class="btn-icon">⬆</span> Upload CSV
+              </button>
+              <div id="sldUploadStatus" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.4rem;"></div>
+              <div class="sharepoint-config">
+                CSV can contain a single ISBN column or ISBN, author, title columns (with or without a header row).
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="results-section">
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+            <h3 style="margin: 0;">ISBNs</h3>
+            <button id="sldDeleteAllBtn"
+              style="padding: 0.3rem 0.8rem; cursor: pointer; background: var(--error-color,#ef4444); border: 1px solid var(--error-color,#ef4444); border-radius: 4px; color: #fff; font-size: 0.85rem;">
+              🗑 Delete All ISBNs
+            </button>
+          </div>
+
+          <div id="sldResultsInfo" style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.75rem;">Loading…</div>
+
+          <div style="margin-bottom: 0.75rem; display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+            <input type="text" id="sldSearchInput" placeholder="Search ISBNs…"
+              style="padding: 0.4rem 0.7rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.9rem; width: 240px;" />
+          </div>
+
+          <div class="table-wrapper">
+            <table id="sldTable">
+              <thead>
+                <tr>
+                  <th class="sortable" data-sort="id" style="width: 70px;">ID <span class="sort-arrow"></span></th>
+                  <th class="sortable" data-sort="isbn">ISBN <span class="sort-arrow"></span></th>
+                  <th class="sortable" data-sort="author">Author <span class="sort-arrow"></span></th>
+                  <th class="sortable" data-sort="title">Title <span class="sort-arrow"></span></th>
+                  <th class="sortable" data-sort="qty" style="width: 90px; text-align: center;">Qty <span class="sort-arrow"></span></th>
+                  <th style="width: 150px; text-align: center;">Match</th>
+                  <th style="width: 140px; text-align: center;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="sldBody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div><!-- /#sldContent -->
+    </div>
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script src="/shopping-list-detail.js"></script>
+</body>
+</html>

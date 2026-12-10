@@ -1,0 +1,568 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Capacity Floorplan - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const themeKey = 'collection-paradise-theme';
+
+      const themeFromStorage = () => {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          if (saved === 'light' || saved === 'dark') {
+            return saved;
+          }
+        } catch (_error) {
+          // Ignore storage access issues and fall back to system preference.
+        }
+
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      };
+
+      document.documentElement.setAttribute('data-theme', themeFromStorage());
+
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-library-capacity-visualisation');
+      }
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === themeKey && (event.newValue === 'light' || event.newValue === 'dark')) {
+          document.documentElement.setAttribute('data-theme', event.newValue);
+        }
+      });
+
+      window.addEventListener('message', (event) => {
+        const data = event.data;
+        if (data && data.type === 'theme-change' && (data.theme === 'light' || data.theme === 'dark')) {
+          document.documentElement.setAttribute('data-theme', data.theme);
+        }
+      });
+    })();
+  </script>
+  <style>
+    .embed-library-capacity-visualisation body {
+      padding-bottom: 0;
+    }
+    .embed-library-capacity-visualisation header,
+    .embed-library-capacity-visualisation footer {
+      display: none;
+    }
+    .embed-library-capacity-visualisation main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.25rem;
+    }
+    .embed-library-capacity-visualisation .table-wrapper,
+    .embed-library-capacity-visualisation .floor-wrap {
+      max-height: none;
+      overflow: visible;
+    }
+
+    /* -- Page shell --------------------------------------------------------- */
+    .vis-shell {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--bg-secondary) 88%, var(--bg-primary)), var(--bg-primary));
+      border: 1px solid var(--border-primary);
+      border-radius: 16px;
+      padding: 1rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* -- Toolbar ------------------------------------------------------------ */
+    .vis-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: flex-end;
+      margin-bottom: 0.85rem;
+    }
+
+    .vis-control label {
+      display: block;
+      margin-bottom: 0.25rem;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 650;
+    }
+
+    .vis-control select {
+      padding: 0.5rem 0.55rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-primary);
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      min-width: 180px;
+    }
+
+    /* -- Legend ------------------------------------------------------------- */
+    .vis-legend {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+    }
+
+    .vis-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .vis-legend-swatch {
+      width: 16px;
+      height: 12px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    /* -- Main layout: floor plan + side panel ------------------------------- */
+    .vis-layout {
+      display: grid;
+      grid-template-columns: 1fr 260px;
+      gap: 1rem;
+      align-items: start;
+    }
+
+    /* -- Floor-plan container ----------------------------------------------- */
+    .floor-wrap {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border-primary);
+      background: var(--bg-secondary);
+      line-height: 0; /* removes inline-block gap under img */
+    }
+
+    #floorPlanImg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    #floorCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      cursor: crosshair;
+    }
+
+    /* Shown when the image fails to load */
+    .floor-placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 280px;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      text-align: center;
+      padding: 2rem;
+      line-height: 1.5;
+    }
+
+    /* -- Tooltip ------------------------------------------------------------ */
+    .floor-tooltip {
+      position: fixed;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-primary);
+      border-radius: 10px;
+      padding: 0.6rem 0.8rem;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.16);
+      font-size: 0.85rem;
+      z-index: 9999;
+      pointer-events: none;
+      max-width: 360px;
+      display: none;
+    }
+
+    .ft-divider {
+      border-top: 1px solid var(--border-primary, rgba(0,0,0,0.1));
+      margin: 0.35rem 0;
+    }
+
+    .ft-section-head {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-tertiary, #94a3b8);
+      margin: 0.1rem 0 0.2rem;
+    }
+
+    .ft-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.2rem;
+      margin-bottom: 0.1rem;
+    }
+
+    .ft-tag {
+      font-size: 0.74rem;
+      background: var(--bg-secondary, rgba(0,0,0,0.06));
+      border: 1px solid var(--border-primary, rgba(0,0,0,0.12));
+      border-radius: 4px;
+      padding: 0.1rem 0.35rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .ft-tag--muted {
+      color: var(--text-tertiary, #94a3b8);
+      font-style: italic;
+    }
+
+    .ft-tag--active {
+      background: var(--accent-primary, #6366f1);
+      border-color: var(--accent-primary, #6366f1);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .ft-title {
+      font-weight: 650;
+      color: var(--text-primary);
+      margin-bottom: 0.4rem;
+      font-size: 0.88rem;
+    }
+
+    .ft-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      color: var(--text-secondary);
+      padding: 0.1rem 0;
+    }
+
+    .ft-row strong {
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ft-muted {
+      color: var(--text-tertiary);
+      font-style: italic;
+      padding: 0.1rem 0;
+    }
+
+    .ft-title-sub {
+      font-weight: 400;
+      color: var(--text-tertiary, #94a3b8);
+      font-size: 0.82rem;
+    }
+
+    .ft-stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.25rem;
+      margin-top: 0.35rem;
+      text-align: center;
+    }
+
+    .ft-stat {
+      background: var(--bg-secondary, rgba(0,0,0,0.04));
+      border: 1px solid var(--border-primary, rgba(0,0,0,0.08));
+      border-radius: 6px;
+      padding: 0.35rem 0.2rem 0.3rem;
+    }
+
+    .ft-stat-val {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ft-stat-lbl {
+      font-size: 0.62rem;
+      color: var(--text-tertiary, #94a3b8);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-top: 0.15rem;
+    }
+
+    /* -- Summary side panel ------------------------------------------------- */
+    .vis-summary-panel {
+      background: var(--bg-primary);
+      border: 1px solid var(--border-primary);
+      border-radius: 12px;
+      padding: 0.85rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .vis-summary-panel h3 {
+      margin: 0 0 0.65rem 0;
+      font-size: 0.95rem;
+      color: var(--text-primary);
+    }
+
+    .vis-summary-empty {
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .vis-summary-item {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.42rem 0.3rem;
+      border-bottom: 1px solid var(--border-primary);
+      border-radius: 6px;
+      transition: background 0.1s;
+    }
+
+    .vis-summary-item:last-child {
+      border-bottom: none;
+    }
+
+    .vis-summary-item--active {
+      background: color-mix(in srgb, var(--bg-secondary) 70%, transparent);
+    }
+
+    .vis-summary-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .vis-summary-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .vis-summary-label {
+      font-size: 0.88rem;
+      color: var(--text-primary);
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .vis-summary-sub {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      margin-top: 0.05rem;
+    }
+
+    .vis-summary-pct {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.92rem;
+      flex-shrink: 0;
+    }
+
+    /* -- Status bar --------------------------------------------------------- */
+    #visStatus {
+      font-size: 0.88rem;
+      margin-bottom: 0.5rem;
+      min-height: 1.2em;
+    }
+
+    /* -- Responsive --------------------------------------------------------- */
+    @media (max-width: 900px) {
+      .vis-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Capacity Floorplan</h1>
+    <nav class="nav-primary">
+      <button id="mainMenuBtn" class="nav-btn">Main Menu</button>
+      <button id="capacityChartsBtn" class="nav-btn">Capacity Charts</button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active">
+      <h2>Library Capacity Floorplan</h2>
+
+      <div class="results-section vis-shell">
+
+        <!-- Toolbar -->
+        <div class="vis-toolbar">
+          <div class="vis-control">
+            <label for="visLibrarySelect">Library code</label>
+            <select id="visLibrarySelect">
+              <option value="">� Select a library �</option>
+            </select>
+          </div>
+          <div class="vis-control">
+            <label for="visItemModeSelect">Item count mode</label>
+            <select id="visItemModeSelect">
+              <option value="total">Total Items</option>
+              <option value="on_shelf" selected>Items On Shelf</option>
+            </select>
+          </div>
+          <div class="vis-control">
+            <label for="visShelfModeSelect">Distribution mode</label>
+            <select id="visShelfModeSelect">
+              <option value="interleaved" selected>Even (spread across bays)</option>
+              <option value="ordered">Fill in sequence</option>
+            </select>
+          </div>
+          <button id="visRefreshBtn" class="action-btn secondary" style="padding: 0.5rem 1rem; align-self: flex-end;">Refresh</button>
+          <div class="vis-control" style="align-self: flex-end;">
+            <label for="zoomInBtn">Zoom</label>
+            <div style="display: flex; gap: 0.35rem; align-items: center;">
+              <button id="zoomOutBtn" class="action-btn secondary" style="padding: 0.5rem 0.75rem; min-width: 2.25rem;">-</button>
+              <span id="zoomLevelText" style="min-width: 3.4rem; text-align: center; font-size: 0.82rem; color: var(--text-secondary);">100%</span>
+              <button id="zoomInBtn" class="action-btn secondary" style="padding: 0.5rem 0.75rem; min-width: 2.25rem;">+</button>
+              <button id="zoomFitBtn" class="action-btn secondary" style="padding: 0.5rem 0.85rem;">Fit</button>
+            </div>
+          </div>
+          <button id="editZonesBtn" class="action-btn secondary" style="padding: 0.5rem 1rem; align-self: flex-end;">Edit Zones</button>
+          <button id="addRectBtn" class="action-btn secondary" style="padding: 0.5rem 1rem; align-self: flex-end;" hidden>+ Add Shelf</button>
+          <button id="deleteRectBtn" class="action-btn secondary" style="padding: 0.5rem 1rem; align-self: flex-end;" hidden>&#x2715; Delete Shelf</button>
+        </div>
+
+        <!-- Status -->
+        <div id="visStatus"></div>
+
+        <!-- Colour legend -->
+        <div class="vis-legend" aria-label="Colour key">
+          <div class="vis-legend-item">
+            <span class="vis-legend-swatch" style="background:rgba(22,163,74,0.6);border:1.5px solid rgba(21,128,61,0.8);"></span>
+            &lt;70% � adequate
+          </div>
+          <div class="vis-legend-item">
+            <span class="vis-legend-swatch" style="background:rgba(217,119,6,0.6);border:1.5px solid rgba(180,83,9,0.8);"></span>
+            70�89% � getting full
+          </div>
+          <div class="vis-legend-item">
+            <span class="vis-legend-swatch" style="background:rgba(220,38,38,0.6);border:1.5px solid rgba(185,28,28,0.8);"></span>
+            =90% � nearly full
+          </div>
+          <div class="vis-legend-item">
+            <span class="vis-legend-swatch" style="background:rgba(148,163,184,0.5);border:1.5px solid rgba(100,116,139,0.8);"></span>
+            No data
+          </div>
+        </div>
+
+        <!-- Floor plan + summary side panel -->
+        <div class="vis-layout">
+
+          <!-- Floor plan canvas overlay -->
+          <div>
+            <div class="floor-wrap">
+              <img id="floorPlanImg" src="/library-floor.png" alt="Library floor plan">
+              <canvas id="floorCanvas"></canvas>
+              <div class="floor-placeholder" id="floorPlaceholder" hidden>
+                <span>Floor plan image not found.<br>
+                  Place <code>library-floor.png</code> in the <code>public/</code> folder and refresh.
+                </span>
+              </div>
+            </div>
+            <p style="font-size:0.78rem;color:var(--text-tertiary);margin-top:0.4rem;">
+              Hover over a coloured zone to see detailed statistics. Use <strong>Edit Zones</strong> to visually
+              calibrate shelf positions for each library.
+            </p>
+
+            <!-- Zone editor panel � shown when Edit Zones is active -->
+            <div id="zoneEditorPanel" hidden style="margin-top:0.75rem; background:var(--bg-secondary); border:1px solid var(--border-primary); border-radius:10px; padding:0.85rem;">
+              <div style="display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap; margin-bottom:0.55rem;">
+                <p style="margin:0; font-size:0.85rem; color:var(--text-secondary); flex:1;">
+                  Click a rect to select it &middot; drag to move &middot; drag corner/edge handles to resize
+                </p>
+                <label style="font-size:0.82rem; color:var(--text-secondary); display:flex; align-items:center; gap:0.4rem;">
+                  Zone:
+                  <select id="zoneEditorZoneSelect" style="padding:0.3rem 0.45rem; border-radius:6px; border:1px solid var(--border-primary); background:var(--bg-primary); color:var(--text-primary);"></select>
+                </label>
+              </div>
+              <p style="margin:0 0 0.55rem; font-size:0.78rem; color:var(--text-tertiary);">
+                Shelf length snaps to 900mm increments. Shelf depth snaps to 450mm or 900mm (max 2 rows) while resizing.
+              </p>
+              <div style="display:grid; grid-template-columns:1fr auto; gap:0.5rem; align-items:start;">
+                <textarea id="zoneJsonOutput" readonly
+                  style="font-family:monospace; font-size:0.77rem; height:160px; resize:vertical; padding:0.5rem; border-radius:8px; border:1px solid var(--border-primary); background:var(--bg-primary); color:var(--text-primary); width:100%; box-sizing:border-box;"></textarea>
+                <div style="display:flex; flex-direction:column; gap:0.35rem;">
+                  <button id="copyZoneJsonBtn" class="action-btn secondary" style="padding:0.4rem 0.7rem; white-space:nowrap;">Copy JSON</button>
+                  <button id="saveToDbBtn"     class="action-btn secondary" style="padding:0.4rem 0.7rem; white-space:nowrap;">Save to DB</button>
+                  <button id="loadFromDbBtn"   class="action-btn secondary" style="padding:0.4rem 0.7rem; white-space:nowrap;">Load from DB</button>
+                </div>
+              </div>
+              <p style="margin:0.4rem 0 0; font-size:0.76rem; color:var(--text-tertiary);">
+                Paste the copied JSON into <code>LIBRARY_FLOOR_CONFIGS["&lt;library code&gt;"].shelfZones</code> in
+                <code>library-capacity-visualisation.js</code> to persist.
+              </p>
+
+
+            </div>
+          </div>
+
+          <!-- Side summary panel -->
+          <aside class="vis-summary-panel">
+            <h3>Group Summary</h3>
+            <div id="visSummaryPanel">
+              <div class="vis-summary-empty">Select a library to see group statistics.</div>
+            </div>
+          </aside>
+
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Bay editor popup � shown on right-click of a shelf in edit mode -->
+  <div id="bayEditorSection" hidden
+    style="position:fixed;z-index:9000;width:clamp(320px,480px,90vw);max-height:80vh;overflow-y:auto;
+           background:var(--bg-primary);border:1px solid var(--border-primary);border-radius:10px;
+           box-shadow:0 8px 32px rgba(0,0,0,0.28);padding:0.75rem 0.85rem 0.85rem;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.3rem;">
+      <div>
+        <span style="font-size:0.82rem;font-weight:700;color:var(--text-primary);">Shelf Editor</span>
+        <p style="margin:0.15rem 0 0;font-size:0.72rem;color:var(--text-tertiary);">Click a bay to assign collections &middot; click a row to toggle spine&nbsp;/&nbsp;display mode</p>
+      </div>
+      <button id="bayEditorCloseBtn" aria-label="Close shelf editor"
+        style="background:none;border:none;cursor:pointer;font-size:1.2rem;line-height:1;color:var(--text-secondary);padding:0 4px;margin-left:0.5rem;">&times;</button>
+    </div>
+    <canvas id="shelfSideViewCanvas" style="display:block;width:100%;border-radius:8px;border:1px solid var(--border-primary);cursor:pointer;"></canvas>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-top:0.45rem;">
+      <span id="bayModeLabel" style="font-size:0.76rem;color:var(--text-secondary);">Bay mode: legacy</span>
+      <div style="display:flex;align-items:center;gap:0.45rem;">
+        <label for="bayDirectionSelect" style="font-size:0.74rem;color:var(--text-secondary);">Direction</label>
+        <select id="bayDirectionSelect" style="padding:0.2rem 0.35rem;border-radius:6px;border:1px solid var(--border-primary);background:var(--bg-primary);color:var(--text-primary);font-size:0.74rem;">
+          <option value="forward">Forward</option>
+          <option value="reverse">Reverse</option>
+        </select>
+        <label for="baySideSelect" style="font-size:0.74rem;color:var(--text-secondary);">Side</label>
+        <select id="baySideSelect" style="padding:0.2rem 0.35rem;border-radius:6px;border:1px solid var(--border-primary);background:var(--bg-primary);color:var(--text-primary);font-size:0.74rem;">
+          <option value="front">Front</option>
+          <option value="back">Back</option>
+        </select>
+        <button id="bayAutoSyncBtn" class="action-btn secondary" style="padding:0.3rem 0.55rem; font-size:0.74rem; white-space:nowrap;">
+          Switch to Auto 0.9m Bays
+        </button>
+      </div>
+    </div>
+    <!-- Collection assignment panel � appears when a bay is selected -->
+    <div id="bayCollectionPanel" hidden style="margin-top:0.5rem;padding:0.5rem 0.6rem;border:1px solid var(--border-primary);border-radius:8px;background:var(--bg-primary);">
+      <div style="font-size:0.8rem;font-weight:700;color:var(--text-primary);margin-bottom:0.35rem;" id="bayCollPanelHeader">Bay collections</div>
+      <div id="bayCollPanelList" style="display:flex;flex-wrap:wrap;gap:0.25rem 0.4rem;"></div>
+    </div>
+  </div>
+
+  <!-- Tooltip (fixed-position, follows cursor) -->
+  <div id="floorTooltip" class="floor-tooltip" role="tooltip" aria-live="polite"></div>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script src="/library-capacity-visualisation.js"></script>
+</body>
+</html>

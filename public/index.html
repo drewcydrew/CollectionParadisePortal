@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Collection Paradise Data Management</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise Data Management</h1>
+    <div class="nav-shell">
+      <nav class="nav-groups" aria-label="Interface Groups">
+        <button id="interfaceMyAccountBtn" class="nav-btn interface-tab active" data-interface="myaccount">My Account</button>
+        <button id="interfaceLmsBtn" class="nav-btn interface-tab" data-interface="lms" data-admin-only hidden>LMS Data</button>
+        <button id="interfaceClassificationBtn" class="nav-btn interface-tab" data-interface="classification">Classification</button>
+        <button id="interfaceAppDataBtn" class="nav-btn interface-tab" data-interface="appdata" data-admin-only hidden>App Data</button>
+        <button id="interfaceBookClubsBtn" class="nav-btn interface-tab" data-interface="bookclubs">Book Clubs</button>
+        <button id="interfaceAdminBtn" class="nav-btn interface-tab" data-interface="admin" data-admin-only hidden>Admin</button>
+        <button id="themeToggleBtn" class="nav-btn theme-toggle" type="button" aria-label="Toggle dark mode" aria-pressed="false">
+          <span class="theme-toggle-icon" aria-hidden="true"></span>
+          <span class="theme-toggle-label">Dark</span>
+        </button>
+        <span id="userRoleIndicator" class="user-role-indicator" hidden aria-live="polite"></span>
+        <button id="logoutBtn" class="nav-btn nav-logout">Logout</button>
+      </nav>
+
+      <div class="nav-subtabs-panels">
+        <nav class="nav-subtabs-panel" data-interface-panel="lms" aria-label="LMS Data Navigation">
+          <button id="libraryDataBtn" class="nav-btn subtab-btn section-tab" data-interface="lms">Library Book Data</button>
+          <button id="isbnDataBtn" class="nav-btn subtab-btn section-tab" data-interface="lms">ISBN Data</button>
+          <button id="subjectsBtn" class="nav-btn subtab-btn section-tab" data-interface="lms">Subjects</button>
+          <button id="transactionsBtn" class="nav-btn subtab-btn section-tab" data-interface="lms">Transactions</button>
+          <button id="topAuthorsBtn" class="nav-btn subtab-btn section-tab" data-interface="lms">Top Authors</button>
+          <button id="topTitlesBtn" class="nav-btn subtab-btn section-tab" data-interface="lms">Top Titles</button>
+        </nav>
+
+        <nav class="nav-subtabs-panel" data-interface-panel="classification" aria-label="Classification Navigation">
+          <button id="bisacMapBtn" class="nav-btn subtab-btn section-tab" data-interface="classification">BISAC Map</button>
+          <button id="geoLocationsBtn" class="nav-btn subtab-btn section-tab" data-interface="classification">Geographic Locations</button>
+          <button id="deiCategoriesBtn" class="nav-btn subtab-btn section-tab" data-interface="classification">DEI Categories</button>
+          <button id="collectionBisacBtn" class="nav-btn subtab-btn section-tab" data-interface="classification">Collection -> BISAC</button>
+          <button id="collectionGeographyBtn" class="nav-btn subtab-btn section-tab" data-interface="classification">Collection -> Geography</button>
+          <button id="collectionDeiBtn" class="nav-btn subtab-btn section-tab" data-interface="classification">Collection -> DEI</button>
+          <button id="classificationAuditBtn" class="nav-btn subtab-btn section-tab" data-interface="classification">Classification Audit</button>
+        </nav>
+
+        <nav class="nav-subtabs-panel" data-interface-panel="appdata" aria-label="App Data Navigation">
+          <button id="appDataGardensBtn" class="nav-btn subtab-btn section-tab" data-interface="appdata">Gardens</button>
+          <button id="appDataLibraryCapacityBtn" class="nav-btn subtab-btn section-tab" data-interface="appdata">Library Collection Capacity</button>
+          <button id="appDataCapacityFloorplanBtn" class="nav-btn subtab-btn section-tab" data-interface="appdata">Capacity Floorplan</button>
+          <button id="appDataShoppingListsBtn" class="nav-btn subtab-btn section-tab" data-interface="appdata">Acquisitions</button>
+          <button id="appDataCollectionThresholdsBtn" class="nav-btn subtab-btn section-tab" data-interface="appdata">Collection Thresholds</button>
+          <button id="collectionGroupsBtn" class="nav-btn subtab-btn section-tab" data-interface="appdata">Collection Groups</button>
+          <button id="appDataExcludedTitlesBtn" class="nav-btn subtab-btn section-tab" data-interface="appdata">Excluded Titles</button>
+          <button id="appDataPropagationTitlesBtn" class="nav-btn subtab-btn section-tab" data-interface="appdata">Propagation Titles</button>
+        </nav>
+
+        <nav class="nav-subtabs-panel" data-interface-panel="bookclubs" aria-label="Book Clubs Navigation">
+          <button id="bookClubsBtn" class="nav-btn subtab-btn section-tab" data-interface="bookclubs">Book Clubs</button>
+        </nav>
+
+        <nav class="nav-subtabs-panel" data-interface-panel="admin" aria-label="Administration Navigation">
+          <button id="firebaseUsersBtn" class="nav-btn subtab-btn section-tab" data-interface="admin" data-admin-only hidden>Users</button>
+        </nav>
+
+        <nav class="nav-subtabs-panel active" data-interface-panel="myaccount" aria-label="My Account Navigation">
+          <button id="myAccountBtn" class="nav-btn subtab-btn section-tab active" data-interface="myaccount">My Account</button>
+        </nav>
+      </div>
+    </div>
+  </header>
+  
+  <main>
+    <!-- Library Book Data Section -->
+    <div id="libraryDataSection" class="section">
+      <h2>Library Book Data</h2>
+      
+      <div class="stats-container">
+        <div class="stat-box">
+          <h3>Total Records</h3>
+          <div id="libraryTotalCount" class="stat-value">Loading...</div>
+        </div>
+        <div class="stat-box">
+          <h3>Earliest Activity Date</h3>
+          <div id="libraryEarliestActivity" class="stat-value">Loading...</div>
+        </div>
+        <div class="stat-box">
+          <h3>Most Recent Activity Date</h3>
+          <div id="libraryLastActivity" class="stat-value">Loading...</div>
+        </div>
+      </div>
+      
+      <div class="filter-section">
+        <h3>Filter by Library</h3>
+        <div class="filter-container">
+          <div class="library-data-badges-container">
+            <div class="library-badge active" data-library="all">All Libraries</div>
+            <!-- Will be populated with library badge options -->
+          </div>
+          <span id="libraryDataFilterStatus"></span>
+        </div>
+        <small class="filter-help">Tip: Hold Ctrl and click to select multiple libraries</small>
+        
+        <h3>Filter by Collection</h3>
+        <div class="filter-container">
+          <div class="collection-data-badges-container">
+            <div class="collection-badge active" data-collection="all">All Collections</div>
+            <!-- Will be populated with collection badge options -->
+          </div>
+          <span id="collectionDataFilterStatus"></span>
+        </div>
+        <small class="filter-help">Tip: Hold Ctrl and click to select multiple collections</small>
+        
+        <div class="filter-container" style="margin-top: 1rem;">
+          <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+            <input type="checkbox" id="excludeNeverBorrowedCheckbox" checked />
+            <span>Exclude Never-Borrowed Items (0 charges)</span>
+          </label>
+          <small class="filter-help">Filters out items with 0 total charges (typically showing 1899 dates)</small>
+        </div>
+      </div>
+      
+      <div class="results-section">
+        <h3>Library Book Records</h3>
+        <div id="resultsInfo">Loading top 50 records by most recent activity (min 1 year data)...</div>
+        <div class="table-wrapper">
+        <table id="resultsTable">
+          <thead>
+            <tr>
+              <th>item_library_code</th>
+              <th>item_barcode</th>
+              <th>item_call_number</th>
+              <th>item_collection</th>
+              <th>item_type</th>
+              <th>item_status</th>
+              <th>catalog_author</th>
+              <th>catalog_title</th>
+              <th>item_category1</th>
+              <th>item_category2</th>
+              <th>item_category3</th>
+              <th>item_category4</th>
+              <th>item_category5</th>
+              <th title="Click to sort by created date">item_created_date</th>
+              <th title="Click to sort by last activity date">item_last_activity_date</th>
+              <th title="Click to sort by total charges">item_legacy_total_charges</th>
+              <th title="Click to sort by price">item_price</th>
+              <th title="Click to sort by time frame">time_frame</th>
+              <th title="Click to sort by average annual turnover">average_annual_turnover</th>
+              <th>BISAC</th>
+              <th>Geography</th>
+              <th>library_quantity</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody">
+            <!-- Will be populated with data -->
+          </tbody>
+        </table>
+        </div>
+      </div>
+      
+      <div class="upload-section">
+        <h3>Database Upload/Download</h3>
+        <p class="instructions">Upload CSV or Excel files to update the database, or download current data for editing and re-upload.</p>
+        
+        <div class="action-container">
+          <div class="upload-options">
+            <h4>Upload Data to Database</h4>
+            <button id="updateLibraryFromCsvBtn" class="action-btn" data-admin-only style="display: block; width: 100%;">
+              Update table data
+            </button>
+            <input type="file" id="libraryDataFileInput" accept=".csv, .xlsx, .xls" style="display:none;">
+            
+            <button id="updateLibraryFromSharePointBtn" class="action-btn secondary" data-admin-only style="display: block; width: 100%; margin-top: 0.5rem;">
+              Import from SharePoint
+            </button>
+            <div class="sharepoint-config" style="display: none;">
+              Imports from "data update for CP.csv", contact admin to change source
+            </div>
+          </div>
+          
+          <div class="upload-options">
+            <h4>Download Data from Database</h4>
+            <button id="downloadLibraryDataCsv" class="action-btn" style="display: block; width: 100%;">
+              Download visible records (50)
+            </button>
+
+            <button id="extractLibraryRelatedDataBtn" class="action-btn secondary" style="display: block; width: 100%; margin-top: 0.5rem;">
+              Extract information
+            </button>
+            
+            <button id="downloadLibraryDataFullCsv" class="action-btn secondary" style="display: block; width: 100%; margin-top: 0.5rem;">
+              Download entire table
+            </button>
+            <div class="sharepoint-config">
+              Downloads filtered data in correct format for re-upload
+            </div>
+          </div>
+          
+          <span id="libraryUploadStatus"></span>
+          <div style="margin-top: 0.5rem; font-size: 0.9rem; color: var(--text-secondary);">
+            Upload automatically runs BISAC, Geography, DEI, and Quantity recalculation.
+          </div>
+          <div style="margin-top: 0.5rem; font-size: 0.92rem; color: var(--text-secondary);">
+            Last updated: <span id="libraryLastUpdatedValue">Loading...</span>
+          </div>
+        </div>
+        
+        <div class="progress-container" id="libraryProgressContainer" style="display: none;">
+          <div class="progress-label">Upload progress:</div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="libraryProgressFill"></div>
+          </div>
+          <div class="progress-text" id="libraryProgressText">0%</div>
+        </div>
+
+        <div class="action-container" style="margin-top: 0.75rem;">
+          <div class="upload-options">
+            <h4>BISAC Classification</h4>
+            <button id="calculateBisacsBtn" class="action-btn secondary" data-admin-only style="display: block; width: 100%;">
+              Calculate all BISACs
+            </button>
+            <div class="sharepoint-config">
+              Classifies all unclassified items using their subject data
+            </div>
+            <button id="forceCalculateBisacsBtn" class="action-btn secondary" data-admin-only style="display: block; width: 100%; margin-top: 0.5rem;">
+              Recalculate all BISACs
+            </button>
+            <div class="sharepoint-config">
+              Recalculates and overwrites BISAC for every item, including those already classified
+            </div>
+            <button id="clearAllBisacsBtn" class="action-btn" data-admin-only style="display: block; width: 100%; margin-top: 0.5rem; background: #dc2626; border-color: #b91c1c;">
+              Clear all BISACs
+            </button>
+            <div class="sharepoint-config">
+              Removes all BISAC values from the database (run Calculate All afterwards to reclassify)
+            </div>
+          </div>
+          <div class="upload-options" id="bisacCalcStatusPanel" style="display: none;">
+            <div id="bisacCalcResult"></div>
+            <div id="bisacCalcProgressContainer" style="display: none; margin-top: 0.75rem;">
+              <div class="progress-bar">
+                <div class="progress-fill" id="bisacCalcProgressFill" style="width: 0%;"></div>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.4rem;">
+                <span class="progress-text" id="bisacCalcProgressText">0%</span>
+                <button id="cancelBisacBtn" class="action-btn secondary" style="padding: 0.3rem 0.7rem; font-size: 0.85rem;">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="action-container" style="margin-top: 0.75rem;">
+          <div class="upload-options">
+            <h4>Geographic Classification</h4>
+            <button id="calculateGeoBtn" class="action-btn secondary" data-admin-only style="display: block; width: 100%;">
+              Calculate all geographies
+            </button>
+            <div class="sharepoint-config">
+              Classifies all unclassified items using their subject data
+            </div>
+            <button id="forceCalculateGeoBtn" class="action-btn secondary" data-admin-only style="display: block; width: 100%; margin-top: 0.5rem;">
+              Recalculate all geographies
+            </button>
+            <div class="sharepoint-config">
+              Recalculates and overwrites geography for every item, including those already classified
+            </div>
+          </div>
+          <div class="upload-options" id="geoCalcStatusPanel" style="display: none;">
+            <div id="geoCalcResult"></div>
+            <div id="geoCalcProgressContainer" style="display: none; margin-top: 0.75rem;">
+              <div class="progress-bar">
+                <div class="progress-fill" id="geoCalcProgressFill" style="width: 0%;"></div>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.4rem;">
+                <span class="progress-text" id="geoCalcProgressText">0%</span>
+                <button id="cancelGeoBtn" class="action-btn secondary" style="padding: 0.3rem 0.7rem; font-size: 0.85rem;">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="action-container" style="margin-top: 0.75rem;">
+          <div class="upload-options">
+            <h4>DEI Classification</h4>
+            <button id="calculateDeiBtn" class="action-btn secondary" data-admin-only style="display: block; width: 100%;">
+              Calculate all DEI categories
+            </button>
+            <div class="sharepoint-config">
+              Classifies items that do not yet have saved DEI categories
+            </div>
+            <button id="forceCalculateDeiBtn" class="action-btn secondary" data-admin-only style="display: block; width: 100%; margin-top: 0.5rem;">
+              Recalculate all DEI categories
+            </button>
+            <div class="sharepoint-config">
+              Recalculates and replaces DEI categories for every item
+            </div>
+          </div>
+          <div class="upload-options" id="deiCalcStatusPanel" style="display: none;">
+            <div id="deiCalcResult"></div>
+            <div id="deiCalcProgressContainer" style="display: none; margin-top: 0.75rem;">
+              <div class="progress-bar">
+                <div class="progress-fill" id="deiCalcProgressFill" style="width: 0%;"></div>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.4rem;">
+                <span class="progress-text" id="deiCalcProgressText">0%</span>
+                <button id="cancelDeiBtn" class="action-btn secondary" style="padding: 0.3rem 0.7rem; font-size: 0.85rem;">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="action-container" style="margin-top: 0.75rem;">
+          <div class="upload-options">
+            <h4>Library Quantities</h4>
+            <button id="calculateQuantitiesBtn" class="action-btn secondary" data-admin-only style="display: block; width: 100%;">
+              Calculate quantities
+            </button>
+            <div class="sharepoint-config">
+              Recalculates library_quantity for all records using normalized author/title matching per library
+            </div>
+          </div>
+          <div class="upload-options" id="quantityCalcStatusPanel" style="display: none;">
+            <div id="quantityCalcResult"></div>
+            <div id="quantityCalcProgressContainer" style="display: none; margin-top: 0.75rem;">
+              <div class="progress-bar">
+                <div class="progress-fill" id="quantityCalcProgressFill" style="width: 0%;"></div>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.4rem;">
+                <span class="progress-text" id="quantityCalcProgressText">0%</span>
+                <button id="cancelQuantityBtn" class="action-btn secondary" style="padding: 0.3rem 0.7rem; font-size: 0.85rem;">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Top Authors Section -->
+    <div id="topAuthorsSection" class="section">
+      <iframe
+        id="topAuthorsFrame"
+        class="embedded-page-frame"
+        title="Top Authors"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+    
+    <!-- Top Titles Section -->
+    <div id="topTitlesSection" class="section">
+      <h2>Top Titles by Total Checkouts</h2>
+      
+      <div class="stats-container">
+        <div class="stat-box">
+          <h3>Total Title/Author Entries</h3>
+          <div id="titlesTotalCount" class="stat-value">Loading...</div>
+        </div>
+        <div class="stat-box">
+          <h3>Earliest Date</h3>
+          <div id="titlesEarliestDate" class="stat-value">-</div>
+        </div>
+        <div class="stat-box">
+          <h3>Most Recent Date</h3>
+          <div id="titlesLatestDate" class="stat-value">-</div>
+        </div>
+      </div>
+      
+      <div class="filter-section">
+        <h3>Filter by Library</h3>
+        <div class="filter-container">
+          <div class="titles-library-badges-container">
+            <div class="library-badge active" data-library="all">All Libraries</div>
+            <!-- Will be populated with library badge options -->
+          </div>
+          <span id="titlesLibraryFilterStatus"></span>
+        </div>
+        <small class="filter-help">Tip: Hold Ctrl and click to select multiple libraries</small>
+        
+        <h3>Filter by Collection</h3>
+        <div class="filter-container">
+          <div class="titles-collection-badges-container">
+            <div class="collection-badge active" data-collection="all">All Collections</div>
+            <!-- Will be populated with collection badge options -->
+          </div>
+          <span id="titlesCollectionFilterStatus"></span>
+        </div>
+        <small class="filter-help">Tip: Hold Ctrl and click to select multiple collections</small>
+      </div>
+      
+      <div class="results-section">
+        <h3>Top Performing Titles</h3>
+        <div id="titlesResultsInfo">Loading top 50 titles by total checkouts (min 1 year data)...</div>
+        <div class="table-wrapper">
+        <table id="titlesResultsTable">
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Author</th>
+              <th data-sort="total_copies" title="Click to sort by total copies" style="cursor: pointer;"><u>Total Copies</u></th>
+              <th data-sort="total_charges" title="Click to sort by total checkouts" style="cursor: pointer;"><u>Total Checkouts</u></th>
+              <th data-sort="available_for_loan" title="Click to sort by available for loan" style="cursor: pointer;"><u>Available for Loan</u></th>
+              <th data-sort="percentage_available" title="Click to sort by percentage available" style="cursor: pointer;"><u>Percentage Available</u></th>
+              <th data-sort="total_annual_turnover" title="Click to sort by total annual turnover" style="cursor: pointer;"><u>Total Annual Turnover</u></th>
+              <th data-sort="avg_annual_turnover" title="Click to sort by average annual turnover" style="cursor: pointer;"><u>Avg Annual Turnover</u></th>
+              <th data-sort="avg_price" title="Click to sort by average price" style="cursor: pointer;"><u>Avg Price</u></th>
+            </tr>
+          </thead>
+          <tbody id="titlesResultsBody">
+            <!-- Will be populated with data -->
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- BISAC Map Section -->
+    <div id="bisacMapSection" class="section">
+      <h2>BISAC Categories</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">BISAC Map runs as an embedded module to keep index logic lean.</p>
+      <iframe
+        id="bisacMapFrame"
+        class="embedded-page-frame"
+        title="BISAC Map"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="bisacKeywordsSection" class="section">
+      <h2>BISAC Keywords</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">BISAC Keywords runs as an embedded module to keep page logic in its own files.</p>
+      <iframe
+        id="bisacKeywordsFrame"
+        class="embedded-page-frame"
+        title="BISAC Keywords"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="geoLocationsSection" class="section">
+      <h2>Geographic Locations</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">Geographic Locations runs as an embedded module to keep page logic in its own files.</p>
+      <iframe
+        id="geoLocationsFrame"
+        class="embedded-page-frame"
+        title="Geographic Locations"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="geoKeywordsSection" class="section">
+      <h2>Geographic Keywords</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">Geographic Keywords runs as an embedded module to keep page logic in its own files.</p>
+      <iframe
+        id="geoKeywordsFrame"
+        class="embedded-page-frame"
+        title="Geographic Keywords"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="deiCategoriesSection" class="section">
+      <h2>DEI Categories</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">DEI Categories runs as an embedded module to keep page logic in its own files.</p>
+      <iframe
+        id="deiCategoriesFrame"
+        class="embedded-page-frame"
+        title="DEI Categories"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="deiKeywordsSection" class="section">
+      <h2>DEI Keywords</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">DEI Keywords runs as an embedded drilldown module from DEI Categories.</p>
+      <iframe
+        id="deiKeywordsFrame"
+        class="embedded-page-frame"
+        title="DEI Keywords"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="collectionBisacSection" class="section">
+      <h2>Collection -> BISAC</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">Collection -> BISAC runs as an embedded module to keep page logic in its own files.</p>
+      <iframe
+        id="collectionBisacFrame"
+        class="embedded-page-frame"
+        title="Collection to BISAC"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="collectionGeographySection" class="section">
+      <h2>Collection -> Geography</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">Collection -> Geography runs as an embedded module to keep page logic in its own files.</p>
+      <iframe
+        id="collectionGeographyFrame"
+        class="embedded-page-frame"
+        title="Collection to Geography"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="collectionDeiSection" class="section">
+      <h2>Collection -> DEI</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">Collection -> DEI runs as an embedded module to keep page logic in its own files.</p>
+      <iframe
+        id="collectionDeiFrame"
+        class="embedded-page-frame"
+        title="Collection to DEI"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="classificationAuditSection" class="section">
+      <h2>Classification Audit</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">Audit mapped subject and DEI data against the main book table to highlight missing classifications.</p>
+      <iframe
+        id="classificationAuditFrame"
+        class="embedded-page-frame"
+        title="Classification Audit"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="appDataLibraryCapacitySection" class="section">
+      <h2>Library Collection Capacity</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">Library Collection Capacity runs as an embedded module to keep page logic in its own files.</p>
+      <iframe
+        id="appDataLibraryCapacityFrame"
+        class="embedded-page-frame"
+        title="Library Collection Capacity"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="appDataCapacityFloorplanSection" class="section">
+      <h2>Capacity Floorplan</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">Capacity Floorplan runs as an embedded module to keep page logic in its own files.</p>
+      <iframe
+        id="appDataCapacityFloorplanFrame"
+        class="embedded-page-frame"
+        title="Capacity Floorplan"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="appDataShoppingListsSection" class="section">
+      <h2>Acquisitions</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">Acquisitions runs as an embedded module to keep page logic in its own files.</p>
+      <iframe
+        id="appDataShoppingListsFrame"
+        class="embedded-page-frame"
+        title="Acquisitions"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="appDataShoppingListDetailSection" class="section">
+      <h2>Acquisition Detail</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">Acquisition detail is opened from Acquisitions as an embedded drilldown module.</p>
+      <iframe
+        id="appDataShoppingListDetailFrame"
+        class="embedded-page-frame"
+        title="Acquisition Detail"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="appDataCollectionThresholdsSection" class="section">
+      <h2>Collection Thresholds</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">Collection Thresholds runs as an embedded module to keep page logic in its own files.</p>
+      <iframe
+        id="appDataCollectionThresholdsFrame"
+        class="embedded-page-frame"
+        title="Collection Thresholds"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <!-- Collection Groups Section -->
+    <div id="collectionGroupsSection" class="section">
+      <div class="results-section">
+        <h3>Collection Groups</h3>
+        <p class="instructions">Add or remove collection names within each fixed collection group.</p>
+
+        <div style="display: flex; gap: 0.75rem; align-items: center; margin-bottom: 1rem;">
+          <button id="collectionGroupsRefreshBtn" class="action-btn secondary" type="button">Refresh</button>
+          <span id="collectionGroupsStatus">Loading...</span>
+        </div>
+
+        <div id="collectionGroupsContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem;"></div>
+      </div>
+    </div>
+
+    <div id="appDataGardensSection" class="section">
+      <h2>Gardens</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">Gardens runs as an embedded module to keep page logic in its own files.</p>
+      <iframe
+        id="appDataGardensFrame"
+        class="embedded-page-frame"
+        title="Gardens"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="appDataExcludedTitlesSection" class="section">
+      <h2>Excluded Titles</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">Manage barcodes excluded from title results.</p>
+      <iframe
+        id="appDataExcludedTitlesFrame"
+        class="embedded-page-frame"
+        title="Excluded Titles"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="appDataPropagationTitlesSection" class="section">
+      <h2 style="margin-bottom: 0.5rem;">Propagation Titles</h2>
+      <p class="instructions" style="margin-bottom: 0.75rem;">Generate, load, or edit a reader profile, then find acquisition recommendations for your collection.</p>
+      <iframe
+        id="appDataPropagationTitlesFrame"
+        class="embedded-page-frame"
+        title="Propagation Titles"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="bookClubsSection" class="section">
+      <h2>Book Clubs</h2>
+      <p class="instructions" style="margin-bottom: 1rem;">Book Clubs runs as an embedded module to keep page logic in its own files.</p>
+      <iframe
+        id="bookClubsFrame"
+        class="embedded-page-frame"
+        title="Book Clubs"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="firebaseUsersSection" class="section">
+      <h2>Users</h2>
+      <iframe
+        id="firebaseUsersFrame"
+        class="embedded-page-frame"
+        title="Firebase Users"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+
+    <div id="myAccountSection" class="section active">
+      <h2>My Account</h2>
+      <iframe
+        id="myAccountFrame"
+        class="embedded-page-frame"
+        title="My Account"
+        src="about:blank"
+        loading="lazy"
+      ></iframe>
+    </div>
+    
+    <!-- ISBN Data Section -->
+    <div id="isbnDataSection" class="section">
+      <div class="results-section">
+        <h3>ISBN Records</h3>
+
+        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem;">
+          <input id="isbnSearchInput" type="text" placeholder="Search barcode or ISBN" style="min-width: 240px; flex: 1; padding: 0.45rem 0.55rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-primary); color: var(--text-primary);">
+          <button id="isbnSearchBtn" class="action-btn" type="button">Search</button>
+          <button id="isbnClearBtn" class="action-btn secondary" type="button">Clear</button>
+          <button id="isbnRefreshBtn" class="action-btn secondary" type="button">Refresh</button>
+          <button id="isbnUploadBtn" class="action-btn secondary" type="button">Upload CSV/Excel</button>
+          <input id="isbnDataFileInput" type="file" accept=".csv,.xlsx,.xls" style="display: none;">
+          <button id="isbnDownloadVisibleBtn" class="action-btn secondary" type="button">Download Visible</button>
+          <button id="isbnDownloadFullBtn" class="action-btn secondary" type="button">Download All</button>
+          <label for="isbnPageSizeSelect">Rows:</label>
+          <select id="isbnPageSizeSelect" style="padding: 0.45rem 0.55rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-primary); color: var(--text-primary);">
+            <option value="10">10</option>
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+
+        <div style="margin-bottom: 0.5rem; font-size: 0.92rem; color: var(--text-secondary);">
+          Excel uploads fill ISBNs down within vertically merged ISBN cells; other blank ISBNs remain blank.
+        </div>
+        <div id="isbnUploadStatus" style="margin-bottom: 0.5rem;"></div>
+
+        <div id="isbnUploadProgressContainer" class="progress-container" style="display: none; margin-bottom: 0.75rem;">
+          <div class="progress-label">Upload progress:</div>
+          <div class="progress-bar">
+            <div id="isbnUploadProgressFill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+          <div id="isbnUploadProgressText" class="progress-text">0%</div>
+        </div>
+
+        <div style="margin-bottom: 0.75rem; font-size: 0.92rem; color: var(--text-secondary);">
+          Last updated: <span id="isbnLastUpdatedValue">Loading...</span>
+        </div>
+
+        <div id="isbnResultsInfo">Loading...</div>
+
+        <div class="table-wrapper">
+          <table id="isbnResultsTable">
+            <thead>
+              <tr>
+                <th>item_barcode</th>
+                <th>catalog_flex_id</th>
+                <th>bib_marc_isbn</th>
+              </tr>
+            </thead>
+            <tbody id="isbnResultsBody"></tbody>
+          </table>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap;">
+          <button id="isbnPrevBtn" class="action-btn secondary" type="button">Previous</button>
+          <span id="isbnPageInfo">Page 1 of 1</span>
+          <button id="isbnNextBtn" class="action-btn secondary" type="button">Next</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="subjectsSection" class="section">
+      <div class="results-section">
+        <h3>Barcode Subjects</h3>
+
+        <div class="isbns-controls" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem;">
+          <input id="subjectsSearchInput" type="text" placeholder="Search barcode or subject" style="min-width: 240px; flex: 1; padding: 0.45rem 0.55rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-primary); color: var(--text-primary);">
+          <button id="subjectsSearchBtn" class="action-btn" type="button">Search</button>
+          <button id="subjectsClearBtn" class="action-btn secondary" type="button">Clear</button>
+          <button id="subjectsRefreshBtn" class="action-btn secondary" type="button">Refresh</button>
+          <button id="subjectsUploadBtn" class="action-btn secondary" type="button">Upload CSV/Excel</button>
+          <input id="subjectsDataFileInput" type="file" accept=".csv,.xlsx,.xls" style="display: none;">
+          <button id="subjectsDownloadVisibleBtn" class="action-btn secondary" type="button">Download Visible</button>
+          <button id="subjectsDownloadFullBtn" class="action-btn secondary" type="button">Download All</button>
+          <label for="subjectsPageSizeSelect">Rows:</label>
+          <select id="subjectsPageSizeSelect" style="padding: 0.45rem 0.55rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-primary); color: var(--text-primary);">
+            <option value="10">10</option>
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+
+        <div id="subjectsUploadStatus" style="margin-bottom: 0.5rem;"></div>
+
+        <div id="subjectsUploadProgressContainer" class="progress-container" style="display: none; margin-bottom: 0.75rem;">
+          <div class="progress-label">Upload progress:</div>
+          <div class="progress-bar">
+            <div id="subjectsUploadProgressFill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+          <div id="subjectsUploadProgressText" class="progress-text">0%</div>
+        </div>
+
+        <div style="margin-bottom: 0.75rem; font-size: 0.92rem; color: var(--text-secondary);">
+          Last updated: <span id="subjectsLastUpdatedValue">Loading...</span>
+        </div>
+
+        <div id="subjectsResultsInfo">Loading...</div>
+
+        <div class="table-wrapper">
+          <table id="subjectsResultsTable">
+            <thead>
+              <tr>
+                <th>item_barcode</th>
+                <th>subject</th>
+              </tr>
+            </thead>
+            <tbody id="subjectsResultsBody"></tbody>
+          </table>
+        </div>
+
+        <div class="isbns-pagination" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap;">
+          <button id="subjectsPrevBtn" class="action-btn secondary" type="button">Previous</button>
+          <span id="subjectsPageInfo">Page 1 of 1</span>
+          <button id="subjectsNextBtn" class="action-btn secondary" type="button">Next</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="transactionsSection" class="section">
+      <div class="results-section">
+        <h3>Transactions</h3>
+
+        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem;">
+          <input id="transactionsSearchInput" type="text" placeholder="Search barcode or status" style="min-width: 240px; flex: 1; padding: 0.45rem 0.55rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-primary); color: var(--text-primary);">
+          <button id="transactionsSearchBtn" class="action-btn" type="button">Search</button>
+          <button id="transactionsClearBtn" class="action-btn secondary" type="button">Clear</button>
+          <button id="transactionsRefreshBtn" class="action-btn secondary" type="button">Refresh</button>
+          <button id="transactionsUploadBtn" class="action-btn secondary" type="button">Upload CSV/Excel</button>
+          <label for="transactionsUploadModeSelect">Upload mode:</label>
+          <select id="transactionsUploadModeSelect" title="Append adds rows to the existing transactions. Replace clears them first. Re-uploading an overlapping file in Append mode duplicates rows." style="padding: 0.45rem 0.55rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-primary); color: var(--text-primary);">
+            <option value="append" selected>Append</option>
+            <option value="replace">Replace</option>
+          </select>
+          <input type="file" id="transactionsDataFileInput" accept=".csv, .xlsx, .xls" style="display:none;">
+          <button id="transactionsDownloadVisibleBtn" class="action-btn secondary" type="button">Download Visible</button>
+          <button id="transactionsDownloadFullBtn" class="action-btn secondary" type="button">Download All</button>
+          <label for="transactionsPageSizeSelect">Rows:</label>
+          <select id="transactionsPageSizeSelect" style="padding: 0.45rem 0.55rem; border: 1px solid var(--border-primary); border-radius: 4px; background: var(--bg-primary); color: var(--text-primary);">
+            <option value="10">10</option>
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+
+        <div id="transactionsUploadStatus" style="margin-bottom: 0.5rem;"></div>
+        <div id="transactionsUploadProgressContainer" style="display:none; margin-bottom: 0.75rem;">
+          <div class="progress-bar">
+            <div id="transactionsUploadProgressFill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+          <div id="transactionsUploadProgressText" class="progress-text">0%</div>
+        </div>
+        <div style="margin-bottom: 0.75rem; font-size: 0.9rem; color: var(--text-secondary);">
+          Last updated: <span id="transactionsLastUpdatedValue">Loading...</span>
+        </div>
+
+        <div id="transactionsResultsInfo">Loading...</div>
+
+        <div class="table-wrapper">
+          <table id="transactionsResultsTable">
+            <thead>
+              <tr>
+                <th>item_barcode</th>
+                <th>trans_stat_desc</th>
+                <th>trans_stat_date</th>
+              </tr>
+            </thead>
+            <tbody id="transactionsResultsBody"></tbody>
+          </table>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap;">
+          <button id="transactionsPrevBtn" class="action-btn secondary" type="button">Previous</button>
+          <span id="transactionsPageInfo">Page 1 of 1</span>
+          <button id="transactionsNextBtn" class="action-btn secondary" type="button">Next</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Barcode Search Data Section -->
+    <div id="barcodeSearchSection" class="section">
+      <h2>Barcode Search Data</h2>
+      
+      <div class="stats-container">
+        <div class="stat-box">
+          <h3>Total Records</h3>
+          <div id="barcodeSearchTotalCount" class="stat-value">Loading...</div>
+        </div>
+        <div class="stat-box">
+          <h3>Unique Barcodes</h3>
+          <div id="barcodeSearchUniqueBarcodes" class="stat-value">0</div>
+        </div>
+        <div class="stat-box">
+          <h3>Unique Subjects</h3>
+          <div id="barcodeSearchUniqueSubjects" class="stat-value">0</div>
+        </div>
+      </div>
+
+      <div class="filter-section">
+        <h3>Filter by Library</h3>
+        <div class="filter-container">
+          <div class="barcode-search-library-badges-container">
+            <div class="library-badge active" data-library="all">All Libraries</div>
+          </div>
+          <span id="barcodeSearchLibraryFilterStatus"></span>
+        </div>
+        <small class="filter-help">Tip: Hold Ctrl and click to select multiple libraries</small>
+        
+        <h3>Filter by Collection</h3>
+        <div class="filter-container">
+          <div class="barcode-search-collection-badges-container">
+            <div class="collection-badge active" data-collection="all">All Collections</div>
+          </div>
+          <span id="barcodeSearchCollectionFilterStatus"></span>
+        </div>
+        <small class="filter-help">Tip: Hold Ctrl and click to select multiple collections</small>
+      </div>
+
+      <div class="results-section">
+        <h3>Barcode Search Records</h3>
+        <div id="barcodeSearchResultsInfo">Loading top 50 records...</div>
+        <div class="table-wrapper">
+        <table id="barcodeSearchResultsTable">
+          <thead>
+            <tr>
+              <th>item_barcode</th>
+              <th>subject</th>
+            </tr>
+          </thead>
+          <tbody id="barcodeSearchResultsBody">
+            <!-- Will be populated with data -->
+          </tbody>
+        </table>
+        </div>
+      </div>
+
+      <div class="data-management">
+        <h3>Database Upload/Download</h3>
+        <p class="instructions">Upload CSV or Excel files to update the database, or download current data for editing and re-upload.</p>
+        
+        <div class="action-container">
+          <div class="upload-options">
+            <h4>Upload Data to Database</h4>
+            <button id="updateBarcodeFromCsvBtn" class="action-btn" style="display: block; width: 100%;">
+              Update table data
+            </button>
+            <input type="file" id="barcodeDataFileInput" accept=".csv, .xlsx, .xls" style="display:none;">
+          </div>
+          
+          <div class="upload-options">
+            <h4>Download Data from Database</h4>
+            <button id="downloadBarcodeSearchDataCsv" class="action-btn" style="display: block; width: 100%;">
+              Download visible records (50)
+            </button>
+            
+            <button id="downloadBarcodeSearchDataFullCsv" class="action-btn secondary" style="display: block; width: 100%; margin-top: 0.5rem;">
+              Download entire table
+            </button>
+            <div class="sharepoint-config">
+              Downloads filtered data in correct format for re-upload
+            </div>
+          </div>
+          
+          <span id="barcodeSearchUploadStatus"></span>
+        </div>
+        
+        <div class="progress-container" id="barcodeSearchProgressContainer" style="display: none;">
+          <div class="progress-label">Upload progress:</div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="barcodeSearchProgressFill"></div>
+          </div>
+          <div class="progress-text" id="barcodeSearchProgressText">0%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Author Details Section -->
+    <div id="authorDetailsSection" class="section">
+      <h2>Author Details</h2>
+      
+      <div id="authorDetailsContent">
+        <div class="no-selection-message">
+          <p>Select an author from the Top Authors table to view detailed information.</p>
+          <p style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-tertiary);">
+            Tip: You can also navigate directly to an author using <code>?author=VALUE</code> in the URL
+          </p>
+        </div>
+      </div>
+
+      <div id="authorDetailsData" style="display: none;">
+        <div class="stats-container">
+          <div class="stat-box">
+            <h3>Author</h3>
+            <div id="authorDetailsName" class="stat-value">-</div>
+          </div>
+          <div class="stat-box">
+            <h3>Activity Range</h3>
+            <div id="authorDetailsActivityRange" class="stat-value" style="font-size: 0.9rem;">-</div>
+          </div>
+          <div class="stat-box">
+            <h3>Total Items</h3>
+            <div id="authorDetailsTotalBooks" class="stat-value">-</div>
+          </div>
+          <div class="stat-box">
+            <h3>Unique Titles</h3>
+            <div id="authorDetailsUniqueTitles" class="stat-value">-</div>
+          </div>
+          <div class="stat-box">
+            <h3>Libraries</h3>
+            <div id="authorDetailsLibraries" class="stat-value">-</div>
+          </div>
+          <div class="stat-box">
+            <h3>Collections</h3>
+            <div id="authorDetailsCollections" class="stat-value">-</div>
+          </div>
+        </div>
+
+        <div class="filter-section">
+          <h3>Filter by Library</h3>
+          <div class="filter-container">
+            <div class="author-library-badges-container">
+              <div class="library-badge active" data-library="all">All Libraries</div>
+              <!-- Will be populated with library badge options -->
+            </div>
+            <span id="authorLibraryFilterStatus"></span>
+          </div>
+          <small class="filter-help">Tip: Hold Ctrl and click to select multiple libraries</small>
+          
+          <h3>Filter by Collection</h3>
+          <div class="filter-container">
+            <div class="author-collection-badges-container">
+              <div class="collection-badge active" data-collection="all">All Collections</div>
+              <!-- Will be populated with collection badge options -->
+            </div>
+            <span id="authorCollectionFilterStatus"></span>
+          </div>
+          <small class="filter-help">Tip: Hold Ctrl and click to select multiple collections</small>
+          
+          <h3>Filter by Title</h3>
+          <div class="filter-container">
+            <div class="author-title-badges-container">
+              <div class="title-badge active" data-title="all">All Titles</div>
+              <!-- Will be populated with title badge options -->
+            </div>
+            <span id="authorTitleFilterStatus"></span>
+          </div>
+          <small class="filter-help">Tip: Hold Ctrl and click to select multiple titles</small>
+        </div>
+
+        <div class="results-section">
+          <h3>Titles by Author</h3>
+          <div id="authorTitlesResultsInfo"></div>
+          <div class="table-wrapper">
+            <table id="authorTitlesTable">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Copies</th>
+                  <th>Total Checkouts</th>
+                  <th>Avg per Copy</th>
+                  <th>Available</th>
+                  <th>% Available</th>
+                  <th>Top Libraries</th>
+                </tr>
+              </thead>
+              <tbody id="authorTitlesBody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title Details Section -->
+    <div id="titleDetailsSection" class="section">
+      <h2>Title Details</h2>
+      
+      <div id="titleDetailsContent">
+        <div class="no-selection-message">
+          <p>Select a title from the Top Titles table to view detailed information.</p>
+          <p style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-tertiary);">
+            Tip: You can also navigate directly to a title using <code>?title=VALUE</code> in the URL
+          </p>
+        </div>
+      </div>
+
+      <div id="titleDetailsData" style="display: none;">
+        <div class="stats-container">
+          <div class="stat-box">
+            <h3>Title</h3>
+            <div id="titleDetailsName" class="stat-value">-</div>
+          </div>
+          <div class="stat-box">
+            <h3>Author</h3>
+            <div id="titleDetailsAuthor" class="stat-value">-</div>
+          </div>
+          <div class="stat-box">
+            <h3>Collection</h3>
+            <div id="titleDetailsCollection" class="stat-value">-</div>
+          </div>
+          <div class="stat-box">
+            <h3>Total Copies</h3>
+            <div id="titleDetailsTotalCopies" class="stat-value">-</div>
+          </div>
+          <div class="stat-box">
+            <h3>Total Checkouts</h3>
+            <div id="titleDetailsTotalCheckouts" class="stat-value">-</div>
+          </div>
+          <div class="stat-box">
+            <h3>Active From</h3>
+            <div id="titleDetailsActivityRange" class="stat-value">-</div>
+          </div>
+        </div>
+
+        <div class="filter-section">
+          <div style="display: flex; gap: 1.5rem; margin: 1rem 0;">
+            <div>
+              <h4>Libraries</h4>
+              <div class="title-library-badges-container">
+                <div class="library-badge" data-library="all">All Libraries</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="results-section">
+          <h3>Copies by Library</h3>
+          <div id="titleLibraryResultsInfo"></div>
+          <div class="table-wrapper">
+            <table id="titleLibraryTable">
+              <thead>
+                <tr>
+                  <th>Library</th>
+                  <th>Copies</th>
+                  <th>Total Checkouts</th>
+                  <th>Avg per Copy</th>
+                </tr>
+              </thead>
+              <tbody id="titleLibraryBody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="results-section">
+          <h3>All Items</h3>
+          <div id="titleDetailsResultsInfo"></div>
+          <div class="table-wrapper">
+            <table id="titleDetailsTable">
+              <thead>
+                <tr>
+                  <th>Barcode</th>
+                  <th>Library</th>
+                  <th>Status</th>
+                  <th>Price</th>
+                  <th>Created Date</th>
+                  <th>Last Activity</th>
+                  <th>Total Charges</th>
+                  <th>Time Frame</th>
+                  <th>Annual Turnover</th>
+                </tr>
+              </thead>
+              <tbody id="titleDetailsBody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+  
+  <script src="/library-upload.js"></script>
+  <script src="/isbn.js"></script>
+  <script src="/subjects.js"></script>
+  <script src="/transactions.js"></script>
+  <script src="/collection-groups.js"></script>
+  <script src="/script.js"></script>
+</body>
+</html>

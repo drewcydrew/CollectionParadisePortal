@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Propagation Titles - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const themeKey = 'collection-paradise-theme';
+      const themeFromStorage = () => {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          if (saved === 'light' || saved === 'dark') {
+            return saved;
+          }
+        } catch (_error) {
+          // Fall back to the system preference when storage is unavailable.
+        }
+
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark'
+          : 'light';
+      };
+
+      document.documentElement.setAttribute('data-theme', themeFromStorage());
+
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-propagation-titles');
+      }
+
+      window.addEventListener('storage', event => {
+        if (event.key === themeKey && (event.newValue === 'light' || event.newValue === 'dark')) {
+          document.documentElement.setAttribute('data-theme', event.newValue);
+        }
+      });
+
+      window.addEventListener('message', event => {
+        const data = event.data;
+        if (data && data.type === 'theme-change' && (data.theme === 'light' || data.theme === 'dark')) {
+          document.documentElement.setAttribute('data-theme', data.theme);
+        }
+      });
+    })();
+  </script>
+  <style>
+    .embed-propagation-titles body {
+      padding-bottom: 0;
+    }
+    .embed-propagation-titles header,
+    .embed-propagation-titles footer {
+      display: none;
+    }
+    .embed-propagation-titles main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.25rem;
+    }
+    .propagation-form label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+    .propagation-form input,
+    .propagation-form select {
+      padding: 0.45rem 0.65rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      min-width: 140px;
+    }
+    .propagation-code-select {
+      min-width: 220px;
+      min-height: 8rem;
+    }
+    .propagation-block {
+      margin-bottom: 1.5rem;
+    }
+    .propagation-block h3 {
+      margin: 0 0 0.5rem;
+    }
+    .propagation-block ul {
+      margin: 0.25rem 0 0.75rem 1.25rem;
+      padding: 0;
+    }
+    .propagation-block h4 {
+      margin: 0.75rem 0 0.25rem;
+      font-size: 0.95rem;
+    }
+    .propagation-muted {
+      color: var(--text-secondary);
+    }
+    .propagation-profile-json {
+      width: 100%;
+      padding: 0.65rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-family: monospace;
+    }
+    .propagation-prompt-textarea {
+      display: block;
+      width: 100%;
+      min-height: 18rem;
+      margin: 0.65rem 0;
+      padding: 0.65rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-family: monospace;
+      line-height: 1.45;
+      resize: vertical;
+    }
+    .propagation-profile-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      margin: 0.75rem 0;
+    }
+    .propagation-profile-field label,
+    .propagation-profile-row label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+    }
+    .propagation-profile-field textarea,
+    .propagation-profile-row input,
+    .propagation-profile-row textarea {
+      width: 100%;
+      padding: 0.5rem 0.65rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font: inherit;
+    }
+    .propagation-profile-field textarea,
+    .propagation-profile-row textarea {
+      resize: vertical;
+    }
+    .propagation-profile-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 5rem;
+      gap: 0.5rem;
+      align-items: end;
+      margin: 0.5rem 0;
+      padding: 0.75rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+    }
+    .propagation-profile-list-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .propagation-profile-row .action-btn {
+      margin-bottom: 0.1rem;
+      white-space: nowrap;
+    }
+    .propagation-profile-group {
+      margin: 0.75rem 0;
+    }
+    .propagation-saved-profile-controls label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+    }
+    .propagation-saved-profile-controls input,
+    .propagation-saved-profile-controls select {
+      padding: 0.45rem 0.65rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+    }
+    .propagation-saved-profile-status {
+      min-height: 1.2em;
+    }
+    .propagation-profile-write[hidden] {
+      display: none;
+    }
+    .propagation-profile-group h4 {
+      margin-bottom: 0.35rem;
+    }
+    .propagation-raw-json {
+      max-height: 600px;
+      overflow: auto;
+      padding: 0.75rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .propagation-raw-toolbar {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      margin: 0.5rem 0;
+    }
+    .propagation-titles-header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.5rem;
+    }
+    .propagation-titles-header h3 {
+      margin: 0;
+    }
+    .propagation-save-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+    #propagationOpenListBtn[hidden] {
+      display: none;
+    }
+    .propagation-save-row:has(#propagationSaveStatus:empty):has(#propagationOpenListBtn[hidden]) {
+      display: none;
+    }
+    #propagationRawDetails summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .propagation-page {
+      min-width: 0;
+      display: flow-root;
+    }
+    .propagation-page > h2 {
+      margin-top: 0;
+    }
+    .embed-propagation-titles .propagation-page > h2,
+    .embed-propagation-titles .propagation-intro {
+      display: none;
+    }
+    .propagation-context,
+    .propagation-panel,
+    .propagation-results {
+      min-width: 0;
+      padding: 0.75rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 6px;
+      background: var(--bg-secondary);
+    }
+    .propagation-context {
+      display: grid;
+      padding: 0.5rem 0.75rem;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+      align-items: start;
+      margin-bottom: 0.5rem;
+    }
+    .propagation-profile-scope {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+      margin: 0.5rem 0;
+      padding: 0.65rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-primary);
+    }
+    .propagation-profile-scope label {
+      display: block;
+      margin-bottom: 0.25rem;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+    .propagation-profile-scope-status {
+      grid-column: 1 / -1;
+      font-size: 0.8rem;
+    }
+    .propagation-profile-scope-summary {
+      margin-top: 0.35rem;
+      padding: 0.4rem 0.55rem;
+      border-left: 3px solid var(--border-primary);
+      background: var(--bg-primary);
+      font-size: 0.82rem;
+      overflow-wrap: anywhere;
+    }
+    .propagation-context label,
+    .propagation-context .propagation-muted {
+      font-size: 0.8rem;
+    }
+    .propagation-context label {
+      display: block;
+      margin-bottom: 0.25rem;
+    }
+    .propagation-context input,
+    .propagation-context select {
+      width: 100%;
+      padding: 0.5rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+    }
+    .propagation-workflows {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      align-items: start;
+      margin-bottom: 1rem;
+    }
+    .propagation-panel h3 {
+      margin: 0;
+      font-size: 1.1rem;
+    }
+    .propagation-panel > p,
+    .propagation-panel > [role="status"] {
+      margin: 0.25rem 0 0.5rem;
+      font-size: 0.85rem;
+    }
+    .propagation-panel .propagation-form {
+      display: grid;
+      align-items: end;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+      margin: 0.375rem 0;
+    }
+    .propagation-panel input,
+    .propagation-panel select,
+    .propagation-panel textarea,
+    .propagation-panel .propagation-form input[type="number"] {
+      min-width: 0;
+      max-width: 100%;
+      width: 100%;
+    }
+    .propagation-panel .action-btn {
+      margin: 0;
+      white-space: normal;
+      padding: 0.5rem 0.65rem;
+      font-size: 0.85rem;
+    }
+    .propagation-panel .propagation-form > button,
+    .propagation-wide-field {
+      grid-column: 1 / -1;
+    }
+    #propagationProfileForm {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    #propagationProfileForm > button {
+      grid-column: auto;
+    }
+    #propagationRecommendationForm {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    }
+    #propagationRecommendationForm > button {
+      grid-column: auto;
+    }
+    .propagation-saved-profile-controls {
+      display: grid;
+      align-items: end;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 0.5rem;
+      margin: 0.375rem 0;
+      padding: 0;
+      border: 0;
+    }
+    .propagation-saved-profile-status {
+      grid-column: 1 / -1;
+      font-size: 0.8rem;
+    }
+    .propagation-draft-preview {
+      padding: 0.5rem 0.65rem;
+      margin: 0.375rem 0;
+      border-left: 3px solid var(--border-primary);
+      background: var(--bg-primary);
+      border-radius: 4px;
+      font-size: 0.85rem;
+      overflow-wrap: anywhere;
+    }
+    .propagation-draft-preview p {
+      margin: 0.25rem 0 0;
+    }
+    .propagation-overview-summary {
+      white-space: pre-wrap;
+      line-height: 1.45;
+    }
+    #propagationProfileSummaryInput {
+      field-sizing: content;
+      min-height: 4.5rem;
+      overflow-y: hidden;
+    }
+    .propagation-insights,
+    #propagationProfileLists {
+      display: grid;
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+    .propagation-insight-group { --accent: #1d6fa5; }
+    .propagation-insight-group.insight-circulation { --accent: #2f7d32; }
+    .propagation-insight-group.insight-gaps { --accent: #c26a0a; }
+    .propagation-insight-heading {
+      margin: 0 0 0.35rem;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+    }
+    .propagation-insight-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 0.5rem;
+    }
+    .propagation-insight-card {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0.5rem 0.65rem;
+      text-align: left;
+      font: inherit;
+      font-size: 0.85rem;
+      line-height: 1.4;
+      color: var(--text-primary);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-primary);
+      border-left: 4px solid var(--accent);
+      border-radius: 4px;
+      overflow-wrap: anywhere;
+    }
+    button.propagation-insight-card { cursor: pointer; }
+    button.propagation-insight-card:hover,
+    button.propagation-insight-card:focus-visible { background: var(--bg-hover); outline: none; border-color: var(--accent); }
+    .propagation-interest {
+      margin-top: 0.5rem;
+    }
+    .propagation-category-mix {
+      margin: 0.5rem 0 0.75rem;
+      padding: 0.55rem 0.65rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 6px;
+      background: var(--bg-primary);
+    }
+    .propagation-mix-instructions {
+      margin: 0 0 0.5rem;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+    }
+    .propagation-mix-bar {
+      height: 2.75rem;
+    }
+    .propagation-mix-segment {
+      cursor: default;
+    }
+    .propagation-title-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+      gap: 0.5rem;
+    }
+    .propagation-title-card,
+    .propagation-title-empty {
+      min-width: 0;
+      padding: 0.55rem;
+      margin: 0;
+      border: 1px solid var(--border-primary);
+      border-left: 4px solid var(--propagation-title-accent, #1d6fa5);
+      border-radius: 6px;
+      background: var(--bg-secondary);
+      overflow-wrap: anywhere;
+    }
+    .propagation-title-card.category-recent { --propagation-title-accent: #1d6fa5; }
+    .propagation-title-card.category-forthcoming { --propagation-title-accent: #7b3fa0; }
+    .propagation-title-card.category-foundational { --propagation-title-accent: #2f7d32; }
+    .propagation-title-card.category-gaps { --propagation-title-accent: #b4531a; }
+    .propagation-recommended-titles {
+      margin-top: 0.75rem;
+    }
+    .propagation-recommended-titles .propagation-titles-header {
+      margin-bottom: 0.5rem;
+    }
+    .propagation-recommended-titles .propagation-titles-header h3 {
+      margin: 0;
+    }
+    .propagation-title-name {
+      margin: 0;
+      font-size: 0.92rem;
+      line-height: 1.25;
+    }
+    .propagation-title-author {
+      margin: 0.15rem 0 0;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+    }
+    .propagation-title-metadata {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      gap: 0.1rem 0.45rem;
+      margin: 0.35rem 0 0;
+      font-size: 0.76rem;
+      line-height: 1.25;
+    }
+    .propagation-title-metadata dt {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+    .propagation-title-metadata dd {
+      margin: 0;
+      min-width: 0;
+    }
+    .propagation-title-rationale {
+      margin: 0.4rem 0 0;
+      padding-top: 0.35rem;
+      border-top: 1px solid var(--border-primary);
+      font-size: 0.8rem;
+      line-height: 1.3;
+    }
+    .propagation-interest-bar {
+      position: relative;
+      display: flex;
+      width: 100%;
+      height: 2.5rem;
+      border-radius: 6px;
+      overflow: visible;
+      background: var(--bg-secondary);
+    }
+    .propagation-interest-segment {
+      flex: 0 0 auto;
+      min-width: 0;
+      height: 100%;
+      padding: 0 0.35rem;
+      border: 0;
+      border-right: 2px solid var(--bg-primary);
+      color: #fff;
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .propagation-interest-segment:first-child { border-radius: 6px 0 0 6px; }
+    .propagation-interest-segment:nth-last-child(1),
+    .propagation-interest-segment:last-of-type { border-right: 0; }
+    .propagation-interest-segment:hover { filter: brightness(1.12); }
+    .propagation-interest-segment:focus-visible {
+      outline: 2px solid var(--text-primary);
+      outline-offset: -3px;
+    }
+    .propagation-interest-label {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .propagation-interest-handle {
+      position: absolute;
+      top: -4px;
+      bottom: -4px;
+      width: 14px;
+      margin-left: -7px;
+      z-index: 2;
+      cursor: ew-resize;
+      touch-action: none;
+      border-radius: 4px;
+      background: var(--bg-primary);
+      border: 2px solid var(--text-primary);
+      box-sizing: border-box;
+    }
+    .propagation-interest-handle:hover,
+    .propagation-interest-handle.active,
+    .propagation-interest-handle:focus-visible {
+      background: var(--text-primary);
+      outline: none;
+    }
+    .propagation-interest-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 1rem;
+      margin: 0.6rem 0 0;
+      padding: 0;
+      list-style: none;
+      font-size: 0.8rem;
+    }
+    .propagation-interest-legend li {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .propagation-interest-swatch {
+      width: 0.8rem;
+      height: 0.8rem;
+      border-radius: 2px;
+      flex: 0 0 auto;
+    }
+    .propagation-bar-detail,
+    .propagation-interest-note {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      min-height: 1.2em;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .propagation-interest-segment { transition: filter 0.15s; }
+    }
+    .propagation-draft-heading {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.75rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .propagation-review-link {
+      color: var(--text-primary);
+      background: none;
+      border: 0;
+      padding: 0.25rem 0;
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .propagation-disclosure {
+      min-width: 0;
+      margin: 0.4rem 0 0;
+      padding-top: 0.4rem;
+      border-top: 1px solid var(--border-primary);
+    }
+    .propagation-disclosure > summary {
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .propagation-advanced > summary {
+      color: var(--text-secondary);
+      font-weight: 400;
+    }
+    .propagation-profile-row > label:nth-child(3) {
+      grid-column: 1 / -1;
+    }
+    .propagation-profile-row > button {
+      justify-self: start;
+    }
+    .propagation-mix {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+      margin-top: 0.65rem;
+    }
+    .propagation-results > .propagation-block:last-child {
+      margin-bottom: 0;
+    }
+    .propagation-page .table-wrapper {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+    .propagation-page :is(p, [role="status"], summary) {
+      overflow-wrap: anywhere;
+    }
+    .propagation-page :is(button, input, select, textarea, summary):focus-visible {
+      outline: 2px solid var(--text-primary);
+      outline-offset: 3px;
+    }
+    .propagation-code-dropdown {
+      min-width: 0;
+    }
+    .propagation-code-trigger {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      width: 100%;
+      min-height: 2.5rem;
+      padding: 0.5rem 0.65rem;
+      text-align: left;
+      font: inherit;
+      font-size: 0.85rem;
+      color: var(--text-primary);
+      background: var(--bg-primary);
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .propagation-code-trigger span:first-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .propagation-code-trigger:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+    .propagation-code-options {
+      max-height: 14rem;
+      overflow-y: auto;
+      margin: 0.25rem 0;
+      padding: 0.35rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-primary);
+    }
+    .propagation-code-options label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 2.25rem;
+      padding: 0.25rem 0.4rem;
+      margin: 0;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+    .propagation-code-options label:hover {
+      background: var(--bg-hover);
+    }
+    .propagation-code-options input {
+      width: auto;
+      flex: none;
+    }
+    .propagation-code-select[hidden],
+    .propagation-page [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 1000px) {
+      .propagation-workflows {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    @media (max-width: 600px) {
+      main {
+        width: 100%;
+        padding: 0.75rem;
+      }
+      .propagation-context,
+      .propagation-profile-scope,
+      .propagation-panel .propagation-form,
+      #propagationProfileForm,
+      #propagationRecommendationForm {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .propagation-saved-profile-controls {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+      .propagation-saved-profile-controls > label {
+        grid-column: 1 / -1;
+      }
+      .propagation-profile-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .propagation-profile-row > label:nth-child(3) {
+        grid-column: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Propagation Titles</h1>
+    <nav class="nav-primary">
+      <button id="mainMenuBtn" class="nav-btn">Main Menu</button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active">
+      <div id="propagationContent" class="propagation-page">
+        <h2>Propagation Titles</h2>
+        <p class="instructions propagation-intro">
+          Generate, load, or edit a reader profile, then use it to find recommendations for your collection.
+        </p>
+
+        <section class="propagation-context" aria-label="Profile analysis settings">
+          <div>
+            <label for="propagationTopTitleCount">Top titles analysed (0 to omit)</label>
+            <input id="propagationTopTitleCount" type="number" min="0" max="200" step="1" value="100">
+          </div>
+          <div>
+            <label for="propagationTopAuthorCount">Top authors analysed (0 to omit)</label>
+            <input id="propagationTopAuthorCount" type="number" min="0" max="50" step="1" value="25">
+          </div>
+          <div>
+            <label for="propagationRecentMonths">Recent demand window (months)</label>
+            <input id="propagationRecentMonths" type="number" min="1" max="120" step="1" value="24">
+          </div>
+        </section>
+
+        <div class="propagation-workflows">
+        <section class="propagation-panel" aria-labelledby="propagationReaderHeading">
+          <h3 id="propagationReaderHeading">Reader profiles</h3>
+          <p class="propagation-muted">A profile includes the library and collection scope used to build it; recommendations reuse that same scope.</p>
+          <div class="propagation-profile-scope">
+            <div>
+              <label for="propagationLibraryCode">Library code(s) (optional; leave blank for all libraries)</label>
+              <select id="propagationLibraryCode" class="propagation-code-select" multiple disabled
+                aria-describedby="propagationLibraryStatus"></select>
+              <div id="propagationLibraryStatus" class="propagation-muted" role="status" aria-live="polite">
+                Loading library codes...
+              </div>
+            </div>
+            <div>
+              <label for="propagationCollectionCode">Collection code(s) *</label>
+              <select id="propagationCollectionCode" class="propagation-code-select" multiple required disabled
+                aria-describedby="propagationCollectionStatus"></select>
+              <div id="propagationCollectionStatus" class="propagation-muted" role="status" aria-live="polite">
+                Collection codes will load after libraries.
+              </div>
+            </div>
+            <div id="propagationProfileScopeSummary" class="propagation-profile-scope-summary propagation-muted"
+              role="status" aria-live="polite">Assign a collection scope to this reader profile.</div>
+          </div>
+          <form id="propagationProfileForm" class="propagation-form">
+            <label>
+              Profile model
+              <select id="propagationProfileModel">
+                <option value="gpt-4o-mini">GPT-4o mini — lowest cost</option>
+                <option value="gpt-4.1-mini">GPT-4.1 mini — low cost</option>
+                <option value="gpt-4.1">GPT-4.1 — balanced</option>
+                <option value="gpt-6-luna" selected>GPT-6 Luna — highest quality</option>
+                <option value="qwen/qwen3.7-plus">Qwen 3.7 Plus — OpenRouter</option>
+                <option value="anthropic/claude-sonnet-5.5">Claude Sonnet — OpenRouter</option>
+              </select>
+            </label>
+            <button id="propagationProfileBtn" class="action-btn" type="submit">Generate Reader Profile</button>
+          </form>
+          <div id="propagationProfileStatus" role="status" aria-live="polite" class="propagation-muted">
+            Select a collection to generate, or load an existing profile.
+          </div>
+          <div class="propagation-saved-profile-controls">
+            <label>Saved reader profiles
+            <select id="propagationSavedProfileSelect" aria-describedby="propagationSavedProfileStatus">
+              <option value="">Loading saved profiles...</option>
+            </select>
+            </label>
+            <button id="propagationLoadProfileBtn" class="action-btn secondary" type="button">Load Profile</button>
+            <button id="propagationNewProfileBtn" class="action-btn secondary propagation-profile-write" type="button" hidden>
+              New Profile
+            </button>
+            <label class="propagation-profile-write" hidden>Profile name
+              <input id="propagationSavedProfileName" type="text" maxlength="255"
+                placeholder="Name this reader profile" disabled>
+            </label>
+            <button id="propagationSaveNewProfileBtn" class="action-btn propagation-profile-write" type="button" hidden>
+              Save as New
+            </button>
+            <button id="propagationSaveProfileBtn" class="action-btn propagation-profile-write" type="button" hidden disabled>
+              Save Changes
+            </button>
+            <div id="propagationSavedProfileStatus" class="propagation-muted propagation-saved-profile-status"
+              role="status" aria-live="polite">Loading saved profiles...</div>
+          </div>
+          <div class="propagation-draft-preview propagation-profile-overview">
+            <strong class="propagation-draft-state">No profile yet</strong>
+            <p id="propagationOverviewSummary" class="propagation-overview-summary">Load, generate, or edit a reader profile to get started.</p>
+            <div id="propagationInterestBar" class="propagation-interest"></div>
+            <div id="propagationInsightCards" class="propagation-insights"></div>
+          </div>
+          <details id="propagationProfileEditorDetails" class="propagation-disclosure">
+            <summary>Review / edit reader profile</summary>
+          <div id="propagationProfileStructuredEditor">
+            <div class="propagation-profile-field">
+              <label for="propagationProfileSummaryInput">Reader profile summary</label>
+              <textarea id="propagationProfileSummaryInput" rows="3" maxlength="2000"
+                placeholder="Describe the readers and their interests."></textarea>
+            </div>
+
+            <div class="propagation-profile-group">
+              <h4>Subtopics and interest proportions</h4>
+              <p class="propagation-muted">Add the main interest areas. Percentages are normalized to 100% when recommendations are generated.</p>
+              <div id="propagationProfileSubtopicsEditor"></div>
+              <button id="propagationAddSubtopicBtn" class="action-btn secondary" type="button">Add Subtopic</button>
+            </div>
+
+            <details class="propagation-profile-group propagation-disclosure">
+              <summary>Reader characteristics</summary>
+              <div id="propagationReaderCharacteristicsEditor"></div>
+              <button class="action-btn secondary propagation-add-profile-item" type="button"
+                data-target="propagationReaderCharacteristicsEditor">Add Characteristic</button>
+            </details>
+
+            <details class="propagation-profile-group propagation-disclosure">
+              <summary>Circulation insights</summary>
+              <div id="propagationCirculationInsightsEditor"></div>
+              <button class="action-btn secondary propagation-add-profile-item" type="button"
+                data-target="propagationCirculationInsightsEditor">Add Insight</button>
+            </details>
+
+            <details class="propagation-profile-group propagation-disclosure">
+              <summary>Collection gaps</summary>
+              <div id="propagationCollectionGapsEditor"></div>
+              <button class="action-btn secondary propagation-add-profile-item" type="button"
+                data-target="propagationCollectionGapsEditor">Add Collection Gap</button>
+            </details>
+          </div>
+          </details>
+
+          <details class="propagation-disclosure propagation-advanced">
+            <summary>Advanced tools</summary>
+          <details id="propagationProfilePromptEditor" class="propagation-disclosure propagation-advanced">
+            <summary>Edit reader-profile prompt</summary>
+            <p class="propagation-muted">Changes apply to this page session and affect reader-profile generation only.</p>
+            <textarea id="propagationProfilePrompt" class="propagation-prompt-textarea" rows="16"
+              aria-label="Reader-profile prompt" aria-describedby="propagationProfilePromptStatus" spellcheck="false"
+              placeholder="Loading the default reader-profile prompt..."></textarea>
+            <div id="propagationProfilePromptStatus" class="propagation-muted" role="status" aria-live="polite">
+              Loading default prompt...
+            </div>
+          </details>
+          <details id="propagationProfileAdvanced" class="propagation-disclosure propagation-advanced">
+            <summary>Advanced: edit reader profile JSON</summary>
+            <p class="propagation-muted">After editing the JSON, choose Apply JSON to update the structured fields.</p>
+            <textarea id="propagationProfileJson" class="propagation-profile-json" rows="12"
+              aria-label="Reader profile JSON" aria-describedby="propagationProfileJsonStatus"
+              placeholder='{"summary":"","subtopics":[{"name":"Example topic","percent":100,"description":""}],"readerCharacteristics":[],"circulationInsights":[],"collectionGaps":[]}'></textarea>
+            <div class="propagation-raw-toolbar">
+              <button id="propagationApplyProfileJsonBtn" class="action-btn secondary" type="button">Apply JSON</button>
+              <span id="propagationProfileJsonStatus" class="propagation-muted" role="status" aria-live="polite"></span>
+            </div>
+          </details>
+          </details>
+        </section>
+
+        <section class="propagation-panel" aria-labelledby="propagationRecommendationHeading">
+          <h3 id="propagationRecommendationHeading">Generate recommendations</h3>
+          <p class="propagation-muted">Find titles using the current reader profile and collection context.</p>
+          <div class="propagation-draft-preview">
+            <div class="propagation-draft-heading">
+              <strong class="propagation-draft-state">No profile yet</strong>
+              <button id="propagationReviewProfileBtn" class="propagation-review-link" type="button">Review / edit profile</button>
+            </div>
+            <p class="propagation-draft-summary">Load, generate, or edit a reader profile to get started.</p>
+          </div>
+          <form id="propagationRecommendationForm" class="propagation-form">
+            <label class="propagation-wide-field">
+              Recommendation model
+              <select id="propagationRecommendationModel">
+                <option value="gpt-4o-mini">GPT-4o mini — lowest cost</option>
+                <option value="gpt-4.1-mini">GPT-4.1 mini — low cost</option>
+                <option value="gpt-4.1">GPT-4.1 — balanced</option>
+                <option value="gpt-6-luna" selected>GPT-6 Luna — highest quality</option>
+                <option value="qwen/qwen3.7-plus">Qwen 3.7 Plus — OpenRouter</option>
+                <option value="anthropic/claude-sonnet-5.5">Claude Sonnet — OpenRouter</option>
+              </select>
+            </label>
+            <label>
+              Titles to return
+              <input id="propagationTitleCount" type="number" min="1" max="50" step="1" value="20">
+            </label>
+            <label>
+              Recent years
+              <input id="propagationRecentYears" type="number" min="1" max="20" step="1" value="2">
+            </label>
+            <button id="propagationRecommendationBtn" class="action-btn" type="submit">Generate Recommendations</button>
+            <details class="propagation-disclosure propagation-wide-field">
+              <summary>Recommendation settings <span id="propagationMixSummary" class="propagation-muted"></span></summary>
+              <div class="propagation-mix" id="propagationCategoryMix">
+            <label>
+              Recent %
+              <input id="propagationRecentPercent" type="number" min="0" max="100" step="1" value="25">
+            </label>
+            <label>
+              Forthcoming %
+              <input id="propagationForthcomingPercent" type="number" min="0" max="100" step="1" value="25">
+            </label>
+            <label>
+              Foundational %
+              <input id="propagationFoundationalPercent" type="number" min="0" max="100" step="1" value="25">
+            </label>
+            <label>
+              Collection gaps %
+              <input id="propagationGapsPercent" type="number" min="0" max="100" step="1" value="25">
+            </label>
+              </div>
+            </details>
+          </form>
+          <details id="propagationRecommendationPromptEditor" class="propagation-disclosure propagation-advanced">
+            <summary>Advanced: edit recommendation prompt</summary>
+            <p class="propagation-muted">Changes apply to this page session and affect recommendation generation only.</p>
+            <textarea id="propagationRecommendationPrompt" class="propagation-prompt-textarea" rows="18"
+              aria-label="Recommendation prompt" aria-describedby="propagationRecommendationPromptStatus" spellcheck="false"
+              placeholder="Loading the default recommendation prompt..."></textarea>
+            <div id="propagationRecommendationPromptStatus" class="propagation-muted" role="status" aria-live="polite">
+              Loading default prompt...
+            </div>
+          </details>
+          <div id="propagationRecommendationStatus" role="status" aria-live="polite" class="propagation-muted">
+            Uses the current profile, including unsaved edits.
+          </div>
+          <div id="propagationCategoryMixBar" class="propagation-category-mix" aria-label="Recommendation category mix"></div>
+          <section id="propagationRecommendedTitles" class="propagation-recommended-titles" aria-labelledby="propagationTitlesHeading" hidden>
+            <div class="propagation-titles-header">
+              <h3 id="propagationTitlesHeading">Recommended Titles</h3>
+              <button id="propagationSaveListBtn" class="action-btn" type="button" disabled>Save as List</button>
+            </div>
+            <div class="propagation-save-row">
+              <span id="propagationSaveStatus" role="status" aria-live="polite"></span>
+              <button id="propagationOpenListBtn" class="action-btn secondary" type="button" hidden>Open list</button>
+            </div>
+            <div id="propagationTitleCards" class="propagation-title-cards"></div>
+          </section>
+        </section>
+        </div>
+
+        <div id="propagationResults" class="propagation-results" hidden>
+          <div id="propagationSummary" class="propagation-block propagation-muted"></div>
+
+          <details class="propagation-block propagation-disclosure">
+            <summary>Reader profile used</summary>
+            <p id="propagationProfileSummary"></p>
+            <div id="propagationProfileUsedBar" class="propagation-interest"></div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Subtopic</th>
+                    <th style="width: 80px;">%</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody id="propagationSubtopicsBody"></tbody>
+              </table>
+            </div>
+            <div id="propagationProfileLists"></div>
+          </details>
+
+          <details class="propagation-block propagation-disclosure">
+            <summary>Proportions used</summary>
+            <div id="propagationProportions"></div>
+          </details>
+
+          <details class="propagation-block propagation-disclosure">
+            <summary id="propagationRemovedHeading">Removed as Already Held</summary>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ISBN</th>
+                    <th>Title</th>
+                    <th>Author</th>
+                    <th>Matched by</th>
+                  </tr>
+                </thead>
+                <tbody id="propagationRemovedBody"></tbody>
+              </table>
+            </details>
+          </div>
+        </div>
+
+        <details id="propagationRawDetails" class="propagation-disclosure propagation-advanced" hidden>
+          <summary>Advanced: latest operation JSON response</summary>
+          <div class="propagation-raw-toolbar">
+            <button id="propagationCopyJsonBtn" class="action-btn secondary" type="button">Copy JSON</button>
+            <span id="propagationCopyStatus" class="propagation-muted" aria-live="polite"></span>
+          </div>
+          <pre id="propagationRawJson" class="propagation-raw-json"></pre>
+        </details>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script src="/propagation-titles.js"></script>
+</body>
+</html>

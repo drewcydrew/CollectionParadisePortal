@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Top Authors - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const themeKey = 'collection-paradise-theme';
+
+      const themeFromStorage = () => {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          if (saved === 'light' || saved === 'dark') {
+            return saved;
+          }
+        } catch (_error) {
+          // Ignore storage access issues and fall back to system preference.
+        }
+
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      };
+
+      document.documentElement.setAttribute('data-theme', themeFromStorage());
+
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-top-authors');
+      }
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === themeKey && (event.newValue === 'light' || event.newValue === 'dark')) {
+          document.documentElement.setAttribute('data-theme', event.newValue);
+        }
+      });
+
+      window.addEventListener('message', (event) => {
+        const data = event.data;
+        if (data && data.type === 'theme-change' && (data.theme === 'light' || data.theme === 'dark')) {
+          document.documentElement.setAttribute('data-theme', data.theme);
+        }
+      });
+    })();
+  </script>
+  <style>
+    .embed-top-authors body {
+      padding-bottom: 0;
+    }
+
+    .embed-top-authors header,
+    .embed-top-authors footer {
+      display: none;
+    }
+
+    .embed-top-authors main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.25rem;
+    }
+
+    .embed-top-authors .table-wrapper {
+      max-height: none;
+      overflow: visible;
+    }
+
+    .top-authors-table-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      margin: 0 0 1rem;
+    }
+
+    .top-authors-filter-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .top-authors-filter-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+      padding: 0.45rem 0.7rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 600;
+    }
+
+    .top-authors-filter-toggle:focus-visible {
+      outline: 2px solid var(--border-secondary);
+      outline-offset: 3px;
+    }
+
+    .top-authors-filter-chevron {
+      flex: 0 0 auto;
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      line-height: 1;
+    }
+
+    .top-authors-filter-content[hidden] {
+      display: none !important;
+    }
+
+    .average-checkout-control {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .checkout-window-help {
+      flex-basis: 100%;
+    }
+
+    .standing-orders-evaluation-panel {
+      margin: 0 0 1rem;
+      padding: 0.9rem 1rem;
+      border: 1px solid var(--border-color, #d0d5dd);
+      border-radius: 8px;
+      background: var(--bg-secondary);
+    }
+
+    .standing-orders-evaluation-panel[hidden] {
+      display: none;
+    }
+
+    .standing-orders-section {
+      margin-top: 1rem;
+      padding: 0.9rem 1rem;
+      border: 1px solid var(--border-color, #d0d5dd);
+      border-radius: 6px;
+      background: var(--bg-primary);
+    }
+
+    .standing-orders-section h4 {
+      margin: 0 0 0.75rem;
+      font-size: 1rem;
+    }
+
+    .standing-orders-section > .filter-help {
+      display: block;
+      margin: 0.65rem 0 0;
+    }
+
+    .standing-orders-instructions {
+      margin: 0 0 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .additional-columns-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    #authorsResultsTable [hidden] {
+      display: none !important;
+    }
+
+    .standing-orders-status {
+      flex-basis: 100%;
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .standing-orders-status.is-error {
+      color: var(--danger-color, #b42318);
+    }
+
+    .standing-orders-threshold {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .standing-orders-settings {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.5rem;
+      align-items: end;
+      margin: 0.75rem 0;
+    }
+
+    .standing-orders-settings label {
+      display: grid;
+      gap: 0.25rem;
+      font-size: 0.9rem;
+    }
+
+    .standing-orders-settings input {
+      width: 8rem;
+    }
+
+    .band-slider {
+      grid-column: 1 / -1;
+      padding-top: 0.5rem;
+    }
+
+    .band-slider-chart-wrap {
+      position: relative;
+      height: 5.5rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .band-slider-peak {
+      position: absolute;
+      top: 0;
+      left: 0;
+      font-size: 0.7rem;
+      opacity: 0.75;
+    }
+
+    .band-slider-chart {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: flex-end;
+      gap: 1px;
+    }
+
+    .band-slider-bar {
+      flex: 1 1 0;
+      min-width: 1px;
+      min-height: 0;
+      opacity: 0.9;
+    }
+
+    .band-slider-bar.band-slider-segment--0 { opacity: 0.45; }
+
+    .band-slider-ticks {
+      position: relative;
+      height: 1rem;
+      font-size: 0.7rem;
+    }
+
+    .band-slider-ticks span {
+      position: absolute;
+      transform: translateX(-50%);
+    }
+
+    .band-slider-log {
+      display: inline-flex;
+      gap: 0.35rem;
+      margin-top: 0.35rem;
+      font-size: 0.8rem;
+    }
+
+    .band-slider-track {
+      position: relative;
+      height: 2.25rem;
+      border-radius: 6px;
+      background: #ddd;
+    }
+
+    .band-slider-segment {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .band-slider-segment:first-child { border-radius: 6px 0 0 6px; }
+    #bandSliderTrack [data-band="5"] { border-radius: 0 6px 6px 0; }
+    .band-slider-segment--0 { background: #8a929c; }
+    .band-slider-segment--1 { background: #3b82c4; }
+    .band-slider-segment--2 { background: #2a9d9d; }
+    .band-slider-segment--3 { background: #7b5ea7; }
+    .band-slider-segment--4 { background: #5b6bc0; }
+    .band-slider-segment--5 { background: #26829a; }
+    .band-slider-segment--6 { background: #a15fa0; }
+    .band-slider-segment--7 { background: #4a5f8a; }
+    .band-slider-segment--8 { background: #8a6d3b; }
+
+    .band-slider-handle {
+      position: absolute;
+      top: 50%;
+      width: 1.5rem;
+      height: 1.5rem;
+      padding: 0;
+      border: 3px solid #fff;
+      border-radius: 50%;
+      background: #222;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+      transform: translate(-50%, -50%);
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .band-slider-handle.is-dragging { cursor: grabbing; }
+    .band-slider-handle:focus-visible { outline: 3px solid #f0a020; outline-offset: 2px; }
+
+    .band-slider-bubble {
+      position: absolute;
+      bottom: calc(100% + 0.35rem);
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+      background: #222;
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 600;
+      pointer-events: none;
+    }
+
+    .band-slider-scale {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 0.25rem;
+      font-size: 0.75rem;
+    }
+
+    .band-slider-legend {
+      list-style: none;
+      margin: 0.5rem 0 0;
+      padding: 0;
+      display: grid;
+      gap: 0.25rem;
+      font-size: 0.85rem;
+    }
+
+    .band-slider-legend li { display: flex; align-items: center; gap: 0.5rem; }
+
+    .band-slider-swatch {
+      width: 0.75rem;
+      height: 0.75rem;
+      border-radius: 2px;
+      flex: none;
+    }
+
+    .quantity-rules-actions {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .standing-orders-threshold .filter-help {
+      grid-column: 1 / -1;
+    }
+
+    .standing-orders-threshold output {
+      min-width: 4.5rem;
+      font-weight: 600;
+      text-align: right;
+    }
+
+    .standing-orders-threshold .recommended-author-count {
+      grid-column: 1 / -1;
+      margin: 0;
+      font-weight: 600;
+    }
+
+    .standing-orders-threshold .comparison-action-counts {
+      grid-column: 1 / -1;
+      margin: 0;
+    }
+
+    .standing-order-distribution {
+      grid-column: 1 / -1;
+      min-width: 0;
+    }
+
+    .standing-order-distribution-bar {
+      display: flex;
+      width: 100%;
+      min-height: 1.5rem;
+      overflow: hidden;
+      border-radius: 6px;
+      background: var(--bg-secondary);
+    }
+
+    .standing-order-distribution-segment {
+      min-width: 0;
+      transition: width 160ms ease;
+    }
+
+    .standing-order-distribution-segment--recommended,
+    .standing-order-distribution-segment--add {
+      background: #2e9e56;
+    }
+
+    .standing-order-distribution-segment--not-recommended {
+      background: #aeb7c2;
+    }
+
+    .standing-order-distribution-segment--fine {
+      background: #9aa3ad;
+    }
+
+    .standing-order-distribution-segment--remove {
+      background: #d64545;
+    }
+
+    .standing-order-distribution-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem 1rem;
+      margin: 0.5rem 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .standing-order-distribution-legend li {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .standing-order-distribution-swatch {
+      width: 0.75rem;
+      height: 0.75rem;
+      flex: 0 0 auto;
+      border-radius: 2px;
+    }
+
+    .standing-order-distribution-summary {
+      grid-column: 1 / -1;
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .normalization-toggle,
+    .normalization-status {
+      margin-bottom: 0.65rem;
+    }
+
+    .normalization-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-weight: 600;
+    }
+
+    .normalization-status,
+    .normalization-review p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .normalization-status {
+      margin-bottom: 0.65rem;
+    }
+
+    .normalization-status.is-error {
+      color: var(--danger-color, #b42318);
+    }
+
+    .normalization-review {
+      margin-top: 0.75rem;
+    }
+
+    .normalization-review summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .normalization-review-list {
+      display: grid;
+      gap: 0.65rem;
+      margin: 0.75rem 0 0;
+      padding-left: 1.25rem;
+    }
+
+    .normalization-review-pagination {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      margin-top: 0.75rem;
+    }
+
+    .normalization-review-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      margin-top: 0.75rem;
+    }
+
+    .normalization-review-controls [role="status"].is-error {
+      color: var(--danger-color, #b42318);
+    }
+
+    .normalization-review-item {
+      padding: 0.65rem;
+      border: 1px solid var(--border-color, #d0d5dd);
+      border-radius: 6px;
+    }
+
+    .normalization-review-item label,
+    .normalization-review-item .normalization-review-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.4rem;
+    }
+
+    .normalization-review-item input[type="text"] {
+      flex: 1 1 14rem;
+      min-width: 10rem;
+    }
+
+    .standing-order-band {
+      display: inline-block;
+      padding: 0.25rem 0.55rem;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .standing-order-band--add {
+      background: #e6f4ea;
+      border-color: #9dccaa;
+      color: #205b32;
+    }
+
+    .standing-order-band--remove {
+      background: #fdecec;
+      border-color: #eba5a5;
+      color: #8a1f1f;
+    }
+
+    .standing-order-band--fine {
+      background: #eef0f3;
+      border-color: #c5cad1;
+      color: #4a525c;
+    }
+
+    .standing-order-row--add {
+      background-color: rgba(46, 158, 86, 0.07);
+    }
+
+    .standing-order-row--remove {
+      background-color: rgba(214, 69, 69, 0.07);
+    }
+
+    .standing-order-row--fine {
+      background-color: transparent;
+    }
+
+    [data-theme="dark"] .standing-order-band--add {
+      background: #1b3c27;
+      border-color: #34704a;
+      color: #c4f0cf;
+    }
+
+    [data-theme="dark"] .standing-order-band--remove {
+      background: #4a1f1f;
+      border-color: #8a3a3a;
+      color: #ffd0d0;
+    }
+
+    [data-theme="dark"] .standing-order-band--fine {
+      background: #2b3038;
+      border-color: #4b525c;
+      color: #cfd5dc;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Top Authors</h1>
+    <nav class="nav-primary">
+      <button id="backToMainBtn" class="nav-btn">← Back to Main</button>
+      <button id="themeToggleBtn" class="nav-btn theme-toggle" type="button" aria-label="Toggle dark mode" aria-pressed="false">
+        <span class="theme-toggle-icon" aria-hidden="true"></span>
+        <span class="theme-toggle-label">Dark</span>
+      </button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active">
+      <h2>Top Authors by Total Checkouts</h2>
+
+      <div id="topAuthorsFilterSection" class="filter-section">
+        <button id="topAuthorsFilterToggle" class="top-authors-filter-toggle" type="button" aria-expanded="true" aria-controls="topAuthorsFilterContent">
+          <span class="top-authors-filter-chevron" aria-hidden="true">▼</span>
+          <span>Hide filters</span>
+        </button>
+        <div id="topAuthorsFilterContent" class="top-authors-filter-content">
+          <h3>Filter by Library</h3>
+          <div class="filter-container">
+            <div class="library-badges-container">
+              <div class="library-badge active" data-library="all">All Libraries</div>
+            </div>
+            <span id="libraryFilterStatus"></span>
+          </div>
+          <small class="filter-help">Tip: Hold Ctrl and click to select multiple libraries</small>
+
+          <h3>Filter by Collection</h3>
+          <div class="filter-container">
+            <div class="collection-badges-container">
+              <div class="collection-badge active" data-collection="all">All Collections</div>
+            </div>
+            <span id="collectionFilterStatus"></span>
+          </div>
+          <small class="filter-help">Tip: Hold Ctrl and click to select multiple collections</small>
+
+          <h3>Other filters and table options</h3>
+          <div class="top-authors-filter-controls">
+            <label class="additional-columns-toggle" for="ignoreNewerTitles">
+              <input id="ignoreNewerTitles" type="checkbox">
+              Ignore titles less than a year old
+            </label>
+            <label class="additional-columns-toggle" for="includeAdditionalColumns">
+              <input id="includeAdditionalColumns" type="checkbox">
+              Include additional columns
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="results-section">
+        <h3>Top Performing Authors</h3>
+        <div class="top-authors-table-controls">
+          <label class="average-checkout-control" for="checkoutHistoryYears">Window used for average checkouts: last
+            <input id="checkoutHistoryYears" type="number" min="1" step="1" value="1" autocomplete="off" required>
+            years
+          </label>
+          <label class="average-checkout-control" for="onlyItemsAddedWithinWindow">
+            <input id="onlyItemsAddedWithinWindow" type="checkbox" autocomplete="off">
+            Only include items added in this period
+          </label>
+          <label class="average-checkout-control" for="averageCheckoutBasis">
+            Calculate average checkouts using
+            <select id="averageCheckoutBasis" autocomplete="off">
+              <option value="total">Lifetime checkouts</option>
+              <option value="window" selected>Checkouts in selected window</option>
+            </select>
+          </label>
+          <small class="filter-help checkout-window-help">The window length controls the “Checkouts in Window” values and is used for averages when the selected basis is the window. When checked, only books added within this period and their checkouts are included; items without an added date are excluded. This can be combined with “Ignore titles less than a year old.”</small>
+          <button id="downloadTableBtn" class="action-btn secondary" type="button" disabled>Download Table CSV</button>
+          <p id="tableDownloadStatus" class="standing-orders-status" role="status" aria-live="polite">Download the displayed table after the results load.</p>
+        </div>
+        <button id="evaluateStandingOrdersBtn" class="action-btn secondary" type="button" aria-expanded="false" aria-controls="standingOrdersEvaluationPanel">Evaluate Standing Orders</button>
+        <div id="standingOrdersEvaluationPanel" class="standing-orders-evaluation-panel" role="region" aria-labelledby="evaluateStandingOrdersBtn" hidden>
+          <section class="standing-orders-section" aria-labelledby="standingOrdersUploadHeading">
+            <h4 id="standingOrdersUploadHeading">1. Upload standing-orders list</h4>
+            <p id="standingOrdersStatus" class="standing-orders-status" role="status" aria-live="polite">Upload a CSV or Excel workbook with an Author column (and optionally a Copies column) to compare against the recommendations.</p>
+            <button id="uploadStandingOrdersBtn" class="action-btn secondary" type="button">Upload Standing Orders File</button>
+            <input id="standingOrdersCsvInput" type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden aria-label="Standing-orders author list CSV or Excel workbook">
+            <small class="filter-help">CSV and XLSX files are read in your browser. The first worksheet with an Author column is used. Headers may be Author, Author Name, or catalog_author. A column whose header contains "copies" (e.g. "Copies" or "26/26 copies") gives the copies currently on standing orders; values like 2 or 2/2 use the first number, authors with 0 copies are left out, and a missing column counts as 1 copy. Names are matched without case or extra-space differences.</small>
+          </section>
+
+          <section class="standing-orders-section" aria-labelledby="standingOrdersThresholdHeading">
+            <h4 id="standingOrdersThresholdHeading">2. Set standing-order quantities</h4>
+            <p class="standing-orders-instructions">Quantities use the same average shown in the table: <strong id="standingOrdersBaseRateBasis">Average Checkouts (Last 1 Year)</strong>. Authors with no held items or no checkouts in the selected basis receive zero copies. Drag the handles to set the minimum average checkouts per held item for 1 through 5 copies. Authors below the minimum held-item count can receive up to 3 copies only. Values are compared without rounding.</p>
+            <div class="standing-orders-settings">
+              <label for="minimumHeldItems">Minimum held items for 4 or 5 copies
+                <input id="minimumHeldItems" type="number" min="1" step="1" value="3">
+              </label>
+              <p id="minimumHeldItemsStatus" class="standing-orders-status" role="status" aria-live="polite">Authors need at least 3 held items to receive 4 or 5 copies.</p>
+            </div>
+            <div id="standingOrdersThresholdControl" class="standing-orders-threshold">
+              <div id="bandSlider" class="band-slider">
+                <div class="band-slider-chart-wrap">
+                  <span id="bandSliderPeak" class="band-slider-peak" aria-hidden="true"></span>
+                  <div id="bandSliderChart" class="band-slider-chart" aria-hidden="true"></div>
+                </div>
+                <div id="bandSliderTrack" class="band-slider-track"></div>
+                <div id="bandSliderTicks" class="band-slider-ticks" aria-hidden="true"></div>
+                <div class="band-slider-scale" aria-hidden="true"><span>0</span><span id="bandSliderMax">20</span></div>
+                <label class="band-slider-log"><input id="bandSliderLog" type="checkbox"> Log scale for bar heights</label>
+                <ul id="bandSliderLegend" class="band-slider-legend"></ul>
+              </div>
+              <div class="quantity-rules-actions">
+                <button id="resetQuantityRules" class="action-btn secondary" type="button">Reset quantity thresholds</button>
+              </div>
+              <output id="recommendedAuthorCount" class="recommended-author-count" role="status" aria-live="polite">Loading recommendations...</output>
+              <output id="comparisonActionCounts" class="comparison-action-counts" role="status" aria-live="polite">Upload a standing-orders list to count authors to add or remove.</output>
+              <div class="standing-order-distribution" aria-labelledby="standingOrderDistributionHeading">
+                <h5 id="standingOrderDistributionHeading">Author distribution</h5>
+                <div id="standingOrderDistributionBar" class="standing-order-distribution-bar" aria-hidden="true">
+                  <span class="standing-order-distribution-segment"></span>
+                </div>
+                <ul id="standingOrderDistributionLegend" class="standing-order-distribution-legend" aria-hidden="true"></ul>
+                <p id="standingOrderDistributionSummary" class="standing-order-distribution-summary" role="status" aria-live="polite">Waiting for author results.</p>
+              </div>
+              <small id="standingOrdersThresholdScaleHelp" class="filter-help">Defaults: below 2 → 0 copies, 2 to under 3 → 1, 3 to under 6 → 2, 6 to under 7 → 3, 7 to under 8 → 4, and 8 or more → 5. Thresholds apply directly to <span id="standingOrdersThresholdBasis">Average Checkouts (Last 1 Year)</span> and are shared through the server.</small>
+            </div>
+          </section>
+
+          <p id="standingOrdersThresholdStatus" class="standing-orders-status" role="status" aria-live="polite">Loading shared thresholds...</p>
+          <small class="filter-help">Quantity thresholds are shared through the server. Legacy Stage 2 and Step 3 threshold data remains available to other applications.</small>
+
+          <section class="standing-orders-section" aria-labelledby="standingOrdersNormalizationHeading">
+            <h4 id="standingOrdersNormalizationHeading">3. Normalize author names and combine duplicate rows</h4>
+            <p class="standing-orders-instructions">Turn on normalization to combine rows with the same author name. Possible name variants are suggestions only; review them and approve a match only when you have confirmed they refer to the same author.</p>
+            <label class="normalization-toggle" for="normalizeAuthorNames">
+              <input id="normalizeAuthorNames" type="checkbox">
+              Normalize author names
+            </label>
+            <p id="normalizationStatus" class="normalization-status" role="status" aria-live="polite">Names are currently shown as supplied by the catalog.</p>
+            <small class="filter-help">Name normalization is applied locally in your browser. Suggested matches remain separate until approved.</small>
+            <details id="normalizationReviewPanel" class="normalization-review" hidden>
+              <summary id="normalizationReviewSummary">Review suggested name matches</summary>
+              <p id="normalizationReviewHelp">Potential variants are suggestions only until approved. Approve All applies the current suggested names to every pending entry, including flagged entries; correct those individually first when needed.</p>
+              <div class="normalization-review-controls">
+                <button id="approveAllNormalizationMatches" class="action-btn secondary" type="button" hidden>Approve All Matches</button>
+                <span id="approveAllNormalizationStatus" role="status" aria-live="polite"></span>
+              </div>
+              <ul id="normalizationReviewList" class="normalization-review-list"></ul>
+              <div class="normalization-review-pagination">
+                <button id="normalizationReviewPrevious" class="action-btn secondary" type="button" hidden>Previous suggestions</button>
+                <span id="normalizationReviewPage" aria-live="polite"></span>
+                <button id="normalizationReviewNext" class="action-btn secondary" type="button" hidden>Next suggestions</button>
+              </div>
+            </details>
+          </section>
+        </div>
+        <div id="authorsResultsInfo">Loading top 100 authors by total checkouts (min 1 year data)...</div>
+        <div class="table-wrapper">
+          <table id="authorsResultsTable">
+            <thead>
+              <tr>
+                <th>Author</th>
+                <th id="shouldBeInStandingOrdersHeader" class="comparison-recommendation-column" data-sort="recommended_copies" title="Click to sort by recommended standing-order quantity" hidden>Recommended Copies</th>
+                <th id="alreadyInStandingOrdersHeader" class="comparison-list-column" hidden>Current Copies</th>
+                <th id="standingOrdersBandHeader" class="comparison-list-column" hidden>Standing Orders Band</th>
+                <th data-sort="total_books" title="Click to sort by total books">Total Books</th>
+                <th data-sort="total_charges" title="Click to sort by total checkouts">Total Checkouts</th>
+                <th data-sort="window_checkouts" title="Click to sort by checkouts in the selected window">Checkouts in Window</th>
+                <th id="averageCheckoutsHeader">Average Checkouts (Lifetime)</th>
+                <th class="additional-column" data-sort="available_for_loan" title="Click to sort by available for loan" hidden>Available for Loan</th>
+                <th class="additional-column" data-sort="percentage_available" title="Click to sort by percentage available" hidden>Percentage Available</th>
+                <th class="additional-column" data-sort="total_annual_turnover" title="Click to sort by total annual turnover" hidden>Total Annual Turnover</th>
+                <th class="additional-column" data-sort="avg_annual_turnover" title="Click to sort by average annual turnover" hidden>Avg Annual Turnover</th>
+                <th class="additional-column" data-sort="avg_price" title="Click to sort by average price" hidden>Avg Price</th>
+              </tr>
+            </thead>
+            <tbody id="authorsResultsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script src="/standing-orders.js"></script>
+  <script src="/top-authors-normalization.js"></script>
+  <script src="/top-authors.js"></script>
+</body>
+</html>

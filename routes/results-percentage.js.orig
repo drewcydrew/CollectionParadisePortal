@@ -1,0 +1,524 @@
+const express = require('express');
+const router = express.Router();
+
+module.exports = function(pool, TABLES, cache) {
+  // GET /api/results-percentage
+  //
+  // Returns, for each library and collection, what percentage of their items
+  // match the given criteria filters.
+  //
+  // Denominator (total items): narrowed only by libraryCode / collectionCode params.
+  // Numerator (matching items): all filters applied (status, bisac, geography,
+  //   author, title, subject, charges, inactivity, age, doa, etc.).
+
+  router.get('/', async (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+    if (req.method === 'OPTIONS') {
+      res.status(200).end();
+      return;
+    }
+
+    if (req.method !== 'GET') {
+      res.status(405).json({ error: 'Method Not Allowed' });
+      return;
+    }
+
+    try {
+      const {
+        libraryCode, collectionCode,
+        bisac: bisacParam, geography: geographyParam,
+        status: statusParam,
+        minCharges, maxCharges,
+        inactiveMonths, maxInactiveMonths,
+        createdYears, maxCreatedYears,
+        createdMonths, maxCreatedMonths,
+        doa, author, title, subject
+      } = req.query;
+
+      const TABLE = TABLES.SEARCHTABLE;
+      const BARCODE_TABLE = 'barcodesearch';
+
+      // ── Parse numeric / boolean params ──────────────────────────────────────
+      const minChargesValue      = minCharges      ? parseInt(minCharges, 10)      : null;
+      const maxChargesValue      = maxCharges      ? parseInt(maxCharges, 10)      : null;
+      const inactiveMonthsValue  = inactiveMonths  ? parseInt(inactiveMonths, 10)  : null;
+      const maxInactiveMonthsValue = maxInactiveMonths ? parseInt(maxInactiveMonths, 10) : null;
+      const createdYearsValue    = createdYears    ? parseInt(createdYears, 10)    : null;
+      const maxCreatedYearsValue = maxCreatedYears ? parseInt(maxCreatedYears, 10) : null;
+      const createdMonthsValue   = createdMonths   ? parseInt(createdMonths, 10)   : null;
+      const maxCreatedMonthsValue = maxCreatedMonths ? parseInt(maxCreatedMonths, 10) : null;
+      const doaValue = doa === 'true' || doa === '1';
+
+      const hasMinChargesFilter      = minChargesValue      !== null;
+      const hasMaxChargesFilter      = maxChargesValue      !== null;
+      const hasInactivityFilter      = inactiveMonthsValue  !== null;
+      const hasMaxInactivityFilter   = maxInactiveMonthsValue !== null;
+      const hasCreatedYearsFilter    = createdYearsValue    !== null;
+      const hasMaxCreatedYearsFilter = maxCreatedYearsValue !== null;
+      const hasCreatedMonthsFilter   = createdMonthsValue   !== null;
+      const hasMaxCreatedMonthsFilter = maxCreatedMonthsValue !== null;
+      const hasDoaFilter      = doaValue;
+      const hasAuthorFilter   = author    && author.trim().length > 0;
+      const hasTitleFilter    = title     && title.trim().length > 0;
+      const hasSubjectFilter  = subject   && subject.trim().length > 0;
+      const hasBisacFilter    = bisacParam    && bisacParam.trim().length > 0;
+      const hasGeographyFilter = geographyParam && geographyParam.trim().length > 0;
+
+      // When subject is filtered we need to LEFT JOIN with barcodesearch
+      const needsSubjectJoin = hasSubjectFilter;
+
+      // ── SCOPE conditions ─────────────────────────────────────────────────────
+      // Only libraryCode / collectionCode narrow the denominator.
+      // These use bare column names (no table alias) — they go into the
+      // un-joined scope subquery as-is.
+      let scopeConditions = [];
+      let scopeParams     = [];
+      let scopeParamIndex = 1;
+
+      if (libraryCode) {
+        if (libraryCode.includes(',')) {
+          const codes = libraryCode.split(',').map(c => c.trim());
+          const placeholders = codes.map((_, i) => `$${scopeParamIndex + i}`).join(', ');
+          scopeConditions.push(`item_library_code IN (${placeholders})`);
+          scopeParams.push(...codes);
+          scopeParamIndex += codes.length;
+        } else {
+          scopeConditions.push(`item_library_code ILIKE $${scopeParamIndex}`);
+          scopeParams.push(`%${libraryCode}%`);
+          scopeParamIndex++;
+        }
+      }
+
+      if (collectionCode) {
+        if (collectionCode.includes(',')) {
+          const codes = collectionCode.split(',').map(c => c.trim());
+          const placeholders = codes.map((_, i) => `$${scopeParamIndex + i}`).join(', ');
+          scopeConditions.push(`item_collection IN (${placeholders})`);
+          scopeParams.push(...codes);
+          scopeParamIndex += codes.length;
+        } else {
+          scopeConditions.push(`item_collection ILIKE $${scopeParamIndex}`);
+          scopeParams.push(`%${collectionCode}%`);
+          scopeParamIndex++;
+        }
+      }
+
+      // Always exclude records with invalid dates
+      scopeConditions.push("item_created_date >= '1970-01-01'");
+      scopeConditions.push("item_last_activity_date >= '1970-01-01'");
+
+      // ── CRITERIA conditions ──────────────────────────────────────────────────
+      // Everything else — these define the numerator.
+      // Built with bare column names; prefixing applied later for the subject join path.
+      let criteriaConditions = [];
+      let criteriaParams     = [];
+      let criteriaParamIndex = scopeParamIndex; // continues numbering from scope
+      let appliedFilters     = [];
+
+      // Status filter
+      if (statusParam) {
+        const statuses = statusParam.split(',').map(s => s.trim().toLowerCase());
+        const statusMap = {
+          'missing':   'MISSING',
+          'lost':      'LOST-ASSUM',
+          'claimed':   'LOST-CLAIM',
+          'intransit': 'INTRANSIT',
+          'on-loan':   'ON-LOAN',
+          'holds':     'HOLDS'
+        };
+        const validStatuses   = [...Object.keys(statusMap), 'available'];
+        const invalidStatuses = statuses.filter(s => !validStatuses.includes(s));
+
+        if (invalidStatuses.length > 0) {
+          return res.status(400).json({
+            error: 'Invalid status parameter(s)',
+            validOptions: validStatuses,
+            invalidProvided: invalidStatuses,
+            examples: [
+              '/api/results-percentage?status=missing',
+              '/api/results-percentage?status=lost,claimed',
+              '/api/results-percentage?status=on-loan,available'
+            ]
+          });
+        }
+
+        const availableRequested    = statuses.includes('available');
+        const otherStatuses         = statuses.filter(s => s !== 'available');
+        const otherDatabaseStatuses = otherStatuses.map(s => statusMap[s]);
+        const excludedStatuses      = Object.values(statusMap);
+
+        if (availableRequested && otherDatabaseStatuses.length === 0) {
+          const placeholders = excludedStatuses.map((_, i) => `$${criteriaParamIndex + i}`);
+          criteriaConditions.push(`item_status NOT IN (${placeholders.join(', ')})`);
+          criteriaParams.push(...excludedStatuses);
+          criteriaParamIndex += excludedStatuses.length;
+        } else if (availableRequested && otherDatabaseStatuses.length > 0) {
+          const inPlaceholders = otherDatabaseStatuses.map((_, i) => `$${criteriaParamIndex + i}`);
+          criteriaParamIndex += otherDatabaseStatuses.length;
+          const notInPlaceholders = excludedStatuses.map((_, i) => `$${criteriaParamIndex + i}`);
+          criteriaConditions.push(`(item_status IN (${inPlaceholders.join(', ')}) OR item_status NOT IN (${notInPlaceholders.join(', ')}))`);
+          criteriaParams.push(...otherDatabaseStatuses, ...excludedStatuses);
+          criteriaParamIndex += excludedStatuses.length;
+        } else if (otherDatabaseStatuses.length === 1) {
+          criteriaConditions.push(`item_status = $${criteriaParamIndex}`);
+          criteriaParams.push(otherDatabaseStatuses[0]);
+          criteriaParamIndex++;
+        } else {
+          const statusPlaceholders = otherDatabaseStatuses.map((_, i) => `$${criteriaParamIndex + i}`);
+          criteriaConditions.push(`item_status IN (${statusPlaceholders.join(', ')})`);
+          criteriaParams.push(...otherDatabaseStatuses);
+          criteriaParamIndex += otherDatabaseStatuses.length;
+        }
+        appliedFilters.push({ type: 'status', status: statusParam });
+      }
+
+      if (hasAuthorFilter) {
+        const authorWords = author.trim().split(/\s+/);
+        const authorConds = [];
+        authorWords.forEach(word => {
+          authorConds.push(`catalog_author ILIKE $${criteriaParamIndex}`);
+          criteriaParams.push(`%${word}%`);
+          criteriaParamIndex++;
+        });
+        criteriaConditions.push(`(${authorConds.join(' AND ')})`);
+        appliedFilters.push({ type: 'author', author });
+      }
+
+      if (hasTitleFilter) {
+        criteriaConditions.push(`catalog_title ILIKE $${criteriaParamIndex}`);
+        criteriaParams.push(`%${title}%`);
+        criteriaParamIndex++;
+        appliedFilters.push({ type: 'title', title });
+      }
+
+      if (hasSubjectFilter) {
+        // bs. prefix is intentional — this condition belongs to the join path only
+        criteriaConditions.push(`bs.subject ILIKE $${criteriaParamIndex}`);
+        criteriaParams.push(`%${subject}%`);
+        criteriaParamIndex++;
+        appliedFilters.push({ type: 'subject', subject });
+        // Exclude records with overly long subjects (mirrors resultsnew behaviour)
+        criteriaConditions.push(`(bs.subject IS NULL OR LENGTH(bs.subject) <= 50)`);
+      }
+
+      if (hasBisacFilter) {
+        if (bisacParam.includes(',')) {
+          const codes = bisacParam.split(',').map(c => c.trim());
+          const placeholders = codes.map((_, i) => `$${criteriaParamIndex + i}`).join(', ');
+          criteriaConditions.push(`bisac IN (${placeholders})`);
+          criteriaParams.push(...codes);
+          criteriaParamIndex += codes.length;
+        } else {
+          criteriaConditions.push(`bisac ILIKE $${criteriaParamIndex}`);
+          criteriaParams.push(`%${bisacParam}%`);
+          criteriaParamIndex++;
+        }
+        appliedFilters.push({ type: 'bisac', bisac: bisacParam });
+      }
+
+      if (hasGeographyFilter) {
+        if (geographyParam.includes(',')) {
+          const codes = geographyParam.split(',').map(c => c.trim());
+          const placeholders = codes.map((_, i) => `$${criteriaParamIndex + i}`).join(', ');
+          criteriaConditions.push(`geography IN (${placeholders})`);
+          criteriaParams.push(...codes);
+          criteriaParamIndex += codes.length;
+        } else {
+          criteriaConditions.push(`geography ILIKE $${criteriaParamIndex}`);
+          criteriaParams.push(`%${geographyParam}%`);
+          criteriaParamIndex++;
+        }
+        appliedFilters.push({ type: 'geography', geography: geographyParam });
+      }
+
+      if (hasMinChargesFilter) {
+        criteriaConditions.push(`item_legacy_total_charges >= $${criteriaParamIndex}`);
+        criteriaParams.push(minChargesValue);
+        criteriaParamIndex++;
+        appliedFilters.push({ type: 'minCharges', minCharges: minChargesValue });
+      }
+
+      if (hasMaxChargesFilter) {
+        criteriaConditions.push(`item_legacy_total_charges <= $${criteriaParamIndex}`);
+        criteriaParams.push(maxChargesValue);
+        criteriaParamIndex++;
+        appliedFilters.push({ type: 'maxCharges', maxCharges: maxChargesValue });
+      }
+
+      if (hasInactivityFilter) {
+        const deadDate = new Date(Date.now() - inactiveMonthsValue * 30 * 24 * 60 * 60 * 1000);
+        criteriaConditions.push(`item_last_activity_date <= $${criteriaParamIndex}`);
+        criteriaParams.push(deadDate);
+        criteriaParamIndex++;
+        appliedFilters.push({ type: 'inactivity', inactiveMonths: inactiveMonthsValue });
+      }
+
+      if (hasMaxInactivityFilter) {
+        const maxDeadDate = new Date(Date.now() - (maxInactiveMonthsValue + 1) * 30 * 24 * 60 * 60 * 1000);
+        criteriaConditions.push(`item_last_activity_date >= $${criteriaParamIndex}`);
+        criteriaParams.push(maxDeadDate);
+        criteriaParamIndex++;
+        appliedFilters.push({ type: 'maxInactivity', maxInactiveMonths: maxInactiveMonthsValue });
+      }
+
+      if (hasCreatedYearsFilter) {
+        const oldDate = new Date(Date.now() - createdYearsValue * 365 * 24 * 60 * 60 * 1000);
+        criteriaConditions.push(`item_created_date <= $${criteriaParamIndex}`);
+        criteriaParams.push(oldDate);
+        criteriaParamIndex++;
+        appliedFilters.push({ type: 'createdYears', createdYears: createdYearsValue });
+      }
+
+      if (hasMaxCreatedYearsFilter) {
+        const maxOldDate = new Date(Date.now() - (maxCreatedYearsValue + 1) * 365 * 24 * 60 * 60 * 1000);
+        criteriaConditions.push(`item_created_date >= $${criteriaParamIndex}`);
+        criteriaParams.push(maxOldDate);
+        criteriaParamIndex++;
+        appliedFilters.push({ type: 'maxCreatedYears', maxCreatedYears: maxCreatedYearsValue });
+      }
+
+      if (hasCreatedMonthsFilter) {
+        const oldDate = new Date(Date.now() - createdMonthsValue * 30 * 24 * 60 * 60 * 1000);
+        criteriaConditions.push(`item_created_date <= $${criteriaParamIndex}`);
+        criteriaParams.push(oldDate);
+        criteriaParamIndex++;
+        appliedFilters.push({ type: 'createdMonths', createdMonths: createdMonthsValue });
+      }
+
+      if (hasMaxCreatedMonthsFilter) {
+        const maxOldDate = new Date(Date.now() - maxCreatedMonthsValue * 30 * 24 * 60 * 60 * 1000);
+        criteriaConditions.push(`item_created_date >= $${criteriaParamIndex}`);
+        criteriaParams.push(maxOldDate);
+        criteriaParamIndex++;
+        appliedFilters.push({ type: 'maxCreatedMonths', maxCreatedMonths: maxCreatedMonthsValue });
+      }
+
+      if (hasDoaFilter) {
+        criteriaConditions.push(`item_legacy_total_charges < 2`);
+        appliedFilters.push({ type: 'doa', doa: doaValue });
+      }
+
+      // ── Build combined params array ──────────────────────────────────────────
+      // scopeConditions reference $1...$scopeParams.length
+      // criteriaConditions reference $scopeParams.length+1...$total
+      const allParams = [...scopeParams, ...criteriaParams];
+
+      // ── Helper: apply bd. prefix for the subject-join path ───────────────────
+      // The filtered subquery aliases bookdatadev as bd and joins barcodesearch as bs.
+      // Conditions that reference bs.* are already correctly prefixed; everything
+      // else needs a bd. table prefix.
+      function prefixBd(conditions) {
+        return conditions.map(c => {
+          if (c.includes('bs.')) return c; // already has explicit table reference
+          return c
+            .replace(/\bitem_/g, 'bd.item_')
+            .replace(/\bcatalog_/g, 'bd.catalog_')
+            .replace(/\bbisac\b/g, 'bd.bisac')
+            .replace(/\bgeography\b/g, 'bd.geography');
+        });
+      }
+
+      // Conditions used in the scope subquery (always bare column names)
+      const scopeWhereClause = scopeConditions.length > 0
+        ? `WHERE ${scopeConditions.join(' AND ')}`
+        : '';
+
+      // Conditions used in the filtered subquery
+      const allConditions = [...scopeConditions, ...criteriaConditions];
+      const filteredConditions = needsSubjectJoin ? prefixBd(allConditions) : allConditions;
+      const filteredWhereClause = filteredConditions.length > 0
+        ? `WHERE ${filteredConditions.join(' AND ')}`
+        : '';
+
+      // FROM clause for the filtered subquery
+      const filteredFrom = needsSubjectJoin
+        ? `${TABLE} bd LEFT JOIN ${BARCODE_TABLE} bs ON bd.item_barcode = bs.item_barcode`
+        : TABLE;
+
+      // Column references in filtered subquery depend on alias
+      const libCol  = needsSubjectJoin ? 'bd.item_library_code' : 'item_library_code';
+      const colCol  = needsSubjectJoin ? 'bd.item_collection'   : 'item_collection';
+      const barcCol = needsSubjectJoin ? 'bd.item_barcode'      : 'item_barcode';
+
+<<<<<<< HEAD
+      // ── Run byLibrary and byCollection queries in parallel ───────────────────
+      const byLibraryQuery = `
+        SELECT
+          scope.library_code,
+          scope.total_count,
+          COALESCE(f.filtered_count, 0) AS filtered_count,
+          ROUND(
+            COALESCE(f.filtered_count, 0)::numeric / NULLIF(scope.total_count, 0) * 100,
+            2
+          ) AS percentage
+        FROM (
+          SELECT item_library_code AS library_code, COUNT(*) AS total_count
+          FROM ${TABLE}
+          ${scopeWhereClause}
+          GROUP BY item_library_code
+        ) scope
+        LEFT JOIN (
+          SELECT ${libCol} AS library_code, COUNT(DISTINCT ${barcCol}) AS filtered_count
+          FROM ${filteredFrom}
+          ${filteredWhereClause}
+          GROUP BY ${libCol}
+        ) f ON scope.library_code = f.library_code
+        ORDER BY scope.library_code ASC
+      `;
+
+      const byCollectionQuery = `
+        SELECT
+=======
+      // ── Single query grouped by library + collection ─────────────────────────
+      const byLibraryCollectionQuery = `
+        SELECT
+          scope.library_code,
+>>>>>>> new-tenancy
+          scope.collection_code,
+          scope.total_count,
+          COALESCE(f.filtered_count, 0) AS filtered_count,
+          ROUND(
+            COALESCE(f.filtered_count, 0)::numeric / NULLIF(scope.total_count, 0) * 100,
+            2
+          ) AS percentage
+        FROM (
+<<<<<<< HEAD
+          SELECT item_collection AS collection_code, COUNT(*) AS total_count
+          FROM ${TABLE}
+          ${scopeWhereClause}
+          GROUP BY item_collection
+        ) scope
+        LEFT JOIN (
+          SELECT ${colCol} AS collection_code, COUNT(DISTINCT ${barcCol}) AS filtered_count
+          FROM ${filteredFrom}
+          ${filteredWhereClause}
+          GROUP BY ${colCol}
+        ) f ON scope.collection_code = f.collection_code
+        ORDER BY scope.collection_code ASC
+      `;
+
+      const [libraryResult, collectionResult] = await Promise.all([
+        pool.query(byLibraryQuery, allParams),
+        pool.query(byCollectionQuery, allParams)
+      ]);
+
+      // ── Derive overall totals from the byLibrary breakdown ───────────────────
+      const totalItemsInScope    = libraryResult.rows.reduce((sum, r) => sum + parseInt(r.total_count),    0);
+      const totalMatchingItems   = libraryResult.rows.reduce((sum, r) => sum + parseInt(r.filtered_count), 0);
+      const overallPercentage    = totalItemsInScope > 0
+=======
+          SELECT item_library_code AS library_code, item_collection AS collection_code, COUNT(*) AS total_count
+          FROM ${TABLE}
+          ${scopeWhereClause}
+          GROUP BY item_library_code, item_collection
+        ) scope
+        LEFT JOIN (
+          SELECT ${libCol} AS library_code, ${colCol} AS collection_code, COUNT(DISTINCT ${barcCol}) AS filtered_count
+          FROM ${filteredFrom}
+          ${filteredWhereClause}
+          GROUP BY ${libCol}, ${colCol}
+        ) f ON scope.library_code = f.library_code AND scope.collection_code = f.collection_code
+        ORDER BY scope.library_code ASC, scope.collection_code ASC
+      `;
+
+      const crossResult = await pool.query(byLibraryCollectionQuery, allParams);
+
+      // ── Aggregate into nested structure ──────────────────────────────────────
+      const libraryMap = new Map();
+      for (const r of crossResult.rows) {
+        const libCode = r.library_code;
+        if (!libraryMap.has(libCode)) {
+          libraryMap.set(libCode, { totalItems: 0, matchingItems: 0, collections: [] });
+        }
+        const lib = libraryMap.get(libCode);
+        const rowTotal    = parseInt(r.total_count);
+        const rowMatching = parseInt(r.filtered_count);
+        lib.totalItems    += rowTotal;
+        lib.matchingItems += rowMatching;
+        lib.collections.push({
+          collectionCode: r.collection_code,
+          matchingItems:  rowMatching,
+          totalItems:     rowTotal,
+          percentage:     parseFloat(r.percentage)
+        });
+      }
+
+      const byLibrary = Array.from(libraryMap.entries()).map(([libraryCode, lib]) => ({
+        libraryCode,
+        matchingItems: lib.matchingItems,
+        totalItems:    lib.totalItems,
+        percentage:    lib.totalItems > 0
+          ? parseFloat((lib.matchingItems / lib.totalItems * 100).toFixed(2))
+          : 0,
+        collections:   lib.collections
+      }));
+
+      // ── Overall totals ────────────────────────────────────────────────────────
+      const totalItemsInScope  = byLibrary.reduce((sum, l) => sum + l.totalItems,    0);
+      const totalMatchingItems = byLibrary.reduce((sum, l) => sum + l.matchingItems, 0);
+      const overallPercentage  = totalItemsInScope > 0
+>>>>>>> new-tenancy
+        ? parseFloat((totalMatchingItems / totalItemsInScope * 100).toFixed(2))
+        : 0;
+
+      const response = {
+        totalMatchingItems,
+        totalItemsInScope,
+        overallPercentage,
+<<<<<<< HEAD
+        byLibrary: libraryResult.rows.map(r => ({
+          libraryCode:    r.library_code,
+          matchingItems:  parseInt(r.filtered_count),
+          totalItems:     parseInt(r.total_count),
+          percentage:     parseFloat(r.percentage)
+        })),
+        byCollection: collectionResult.rows.map(r => ({
+          collectionCode: r.collection_code,
+          matchingItems:  parseInt(r.filtered_count),
+          totalItems:     parseInt(r.total_count),
+          percentage:     parseFloat(r.percentage)
+        })),
+=======
+        byLibrary,
+>>>>>>> new-tenancy
+        criteria: {
+          appliedFilters,
+          libraryCode:    libraryCode  || null,
+          collectionCode: collectionCode || null,
+          status:         statusParam  || null,
+          author:         hasAuthorFilter    ? author    : null,
+          title:          hasTitleFilter     ? title     : null,
+          subject:        hasSubjectFilter   ? subject   : null,
+          bisac:          hasBisacFilter     ? bisacParam    : null,
+          geography:      hasGeographyFilter ? geographyParam : null,
+          doa:            hasDoaFilter       ? doaValue  : null,
+          params: {
+            minCharges:       hasMinChargesFilter      ? minChargesValue      : null,
+            maxCharges:       hasMaxChargesFilter      ? maxChargesValue      : null,
+            inactiveMonths:   hasInactivityFilter      ? inactiveMonthsValue  : null,
+            maxInactiveMonths: hasMaxInactivityFilter  ? maxInactiveMonthsValue : null,
+            createdYears:     hasCreatedYearsFilter    ? createdYearsValue    : null,
+            maxCreatedYears:  hasMaxCreatedYearsFilter ? maxCreatedYearsValue : null,
+            createdMonths:    hasCreatedMonthsFilter   ? createdMonthsValue   : null,
+            maxCreatedMonths: hasMaxCreatedMonthsFilter ? maxCreatedMonthsValue : null
+          }
+        }
+      };
+
+      res.status(200).json(response);
+
+    } catch (err) {
+      console.error('PostgreSQL error details:', err);
+      res.status(500).json({
+        error: 'An error occurred while querying the database.',
+        details: err.message,
+        code: err.code || 'UNKNOWN'
+      });
+    }
+  });
+
+  return router;
+};

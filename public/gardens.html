@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gardens - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const themeKey = 'collection-paradise-theme';
+
+      const themeFromStorage = () => {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          if (saved === 'light' || saved === 'dark') {
+            return saved;
+          }
+        } catch (_error) {
+          // Ignore storage access issues and fall back to system preference.
+        }
+
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      };
+
+      document.documentElement.setAttribute('data-theme', themeFromStorage());
+
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-gardens');
+      }
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === themeKey && (event.newValue === 'light' || event.newValue === 'dark')) {
+          document.documentElement.setAttribute('data-theme', event.newValue);
+        }
+      });
+
+      window.addEventListener('message', (event) => {
+        const data = event.data;
+        if (data && data.type === 'theme-change' && (data.theme === 'light' || data.theme === 'dark')) {
+          document.documentElement.setAttribute('data-theme', data.theme);
+        }
+      });
+    })();
+  </script>
+  <style>
+    .embed-gardens body {
+      padding-bottom: 0;
+    }
+    .embed-gardens header,
+    .embed-gardens footer {
+      display: none;
+    }
+    .embed-gardens main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.25rem;
+    }
+    .embed-gardens .table-wrapper {
+      max-height: none;
+      overflow-x: auto;
+      overflow-y: visible;
+      -webkit-overflow-scrolling: touch;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Gardens</h1>
+    <nav class="nav-primary">
+      <button id="mainMenuBtn" class="nav-btn">← Back to Main</button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+  
+  <main>
+    <div class="section active">
+      <h2>Gardens</h2>
+      
+      <div class="results-section">
+        <h3>Gardens (First 50)</h3>
+        <div style="display: flex; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
+          <div id="gardensResultsInfo">Loading gardens...</div>
+          <button id="refreshGardensBtn" style="padding: 0.5rem 1rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-primary);">🔄 Refresh</button>
+        </div>
+        <div style="margin: 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
+          <input type="checkbox" id="includeDeletedGardensCheckbox">
+          <label for="includeDeletedGardensCheckbox" style="margin: 0; cursor: pointer;">Include Deleted Gardens</label>
+        </div>
+        <div class="table-wrapper">
+        <table id="gardensResultsTable">
+          <thead>
+            <tr>
+              <th>Garden ID</th>
+              <th>Name</th>
+              <th>Crops</th>
+              <th>Cultivations</th>
+              <th>Templates</th>
+              <th>Visibility</th>
+              <th>Created By</th>
+              <th>Created Date</th>
+              <th>Edited Date</th>
+              <th>Deleted</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </main>
+  
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+  
+  <script src="/gardens.js"></script>
+
+  <!-- Share Garden Modal -->
+  <div id="shareGardenModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center;">
+    <div style="background:var(--bg-secondary, #fff); border:1px solid var(--border-primary, #ccc); border-radius:8px; padding:1.5rem; width:min(480px,90vw); max-height:80vh; overflow-y:auto; box-shadow:0 4px 20px rgba(0,0,0,0.3);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h3 style="margin:0;">Share Garden: <span id="shareGardenName" style="color:var(--accent-primary);"></span></h3>
+        <button id="closeShareModalBtn" style="background:none; border:none; font-size:1.5rem; cursor:pointer; color:var(--text-primary); line-height:1;" aria-label="Close">&times;</button>
+      </div>
+
+      <section style="margin-bottom:1.25rem;">
+        <h4 style="margin:0 0 0.5rem;">Current shares</h4>
+        <ul id="currentSharesList" style="list-style:none; margin:0; padding:0; min-height:2rem;">
+          <li id="sharesLoadingMsg" style="color:var(--text-muted, #888); font-size:0.9rem;">Loading...</li>
+        </ul>
+      </section>
+
+      <section>
+        <h4 style="margin:0 0 0.5rem;">Add share</h4>
+        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+          <select id="shareUserSelect" style="flex:1; min-width:150px; padding:0.4rem 0.5rem; border:1px solid var(--border-primary, #ccc); border-radius:4px; background:var(--bg-primary, #fff); color:var(--text-primary);">
+            <option value="">— Select a user —</option>
+          </select>
+          <button id="addShareBtn" style="padding:0.4rem 0.9rem; cursor:pointer; background:var(--accent-primary, #3498db); color:var(--accent-text); border:none; border-radius:4px; font-size:0.9rem;">Share</button>
+        </div>
+        <p id="shareErrorMsg" style="margin:0.4rem 0 0; color:var(--danger-color, #e74c3c); font-size:0.85rem; display:none;"></p>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

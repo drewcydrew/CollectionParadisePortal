@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Excluded Titles - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const themeKey = 'collection-paradise-theme';
+      const themeFromStorage = () => {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          if (saved === 'light' || saved === 'dark') {
+            return saved;
+          }
+        } catch (_error) {
+          // Fall back to the system preference when storage is unavailable.
+        }
+
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark'
+          : 'light';
+      };
+
+      document.documentElement.setAttribute('data-theme', themeFromStorage());
+
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-excluded-titles');
+      }
+
+      window.addEventListener('storage', event => {
+        if (event.key === themeKey && (event.newValue === 'light' || event.newValue === 'dark')) {
+          document.documentElement.setAttribute('data-theme', event.newValue);
+        }
+      });
+
+      window.addEventListener('message', event => {
+        const data = event.data;
+        if (data && data.type === 'theme-change' && (data.theme === 'light' || data.theme === 'dark')) {
+          document.documentElement.setAttribute('data-theme', data.theme);
+        }
+      });
+    })();
+  </script>
+  <style>
+    .embed-excluded-titles body {
+      padding-bottom: 0;
+    }
+    .embed-excluded-titles header,
+    .embed-excluded-titles footer {
+      display: none;
+    }
+    .embed-excluded-titles main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.25rem;
+    }
+    .excluded-titles-toolbar,
+    .excluded-titles-upload {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .excluded-titles-toolbar input,
+    .excluded-titles-toolbar select,
+    .excluded-titles-upload select {
+      padding: 0.45rem 0.65rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+    }
+    .excluded-titles-toolbar input {
+      flex: 1;
+      min-width: 220px;
+    }
+    .excluded-title-barcode {
+      width: 100%;
+      min-width: 160px;
+      padding: 0.4rem 0.55rem;
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      box-sizing: border-box;
+    }
+    .excluded-title-actions {
+      white-space: nowrap;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Excluded Titles</h1>
+    <nav class="nav-primary">
+      <button id="mainMenuBtn" class="nav-btn">Main Menu</button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active">
+      <div class="results-section">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+          <h2 style="margin: 0;">Excluded Titles</h2>
+          <button id="refreshExcludedTitlesBtn" class="action-btn secondary" type="button">Refresh</button>
+        </div>
+        <p class="instructions" style="margin-bottom: 1rem;">
+          Manage barcodes excluded from title results. Barcodes must be 50 characters or fewer.
+        </p>
+        <div id="excludedTitlesStatus" role="status" aria-live="polite" style="margin-bottom: 0.75rem; color: var(--text-secondary);">
+          Loading excluded titles...
+        </div>
+
+        <form id="addExcludedTitleForm" class="excluded-titles-toolbar">
+          <input id="newExcludedTitleBarcode" type="text" maxlength="50" required
+            aria-label="Barcode to exclude" placeholder="Enter barcode">
+          <select id="newExcludedTitleDuration" aria-label="Expiry for new barcode">
+            <option value="permanent">Permanent</option>
+            <option value="week">1 week</option>
+            <option value="month">1 month</option>
+            <option value="year">1 year</option>
+          </select>
+          <button id="addExcludedTitleBtn" class="action-btn" type="submit">+ Add Barcode</button>
+        </form>
+
+        <div class="excluded-titles-upload">
+          <label for="excludedTitlesUploadMode">Upload mode:</label>
+          <select id="excludedTitlesUploadMode">
+            <option value="append">Append to existing rows</option>
+            <option value="replace">Replace all existing rows</option>
+          </select>
+          <label for="excludedTitlesUploadDuration">Expiry:</label>
+          <select id="excludedTitlesUploadDuration">
+            <option value="permanent">Permanent</option>
+            <option value="week">1 week</option>
+            <option value="month">1 month</option>
+            <option value="year">1 year</option>
+          </select>
+          <input id="excludedTitlesCsvInput" type="file" accept=".csv,text/csv" hidden>
+          <button id="uploadExcludedTitlesBtn" class="action-btn secondary" type="button">Upload CSV</button>
+          <button id="downloadExcludedTitlesBtn" class="action-btn secondary" type="button">Download CSV</button>
+        </div>
+        <p class="instructions" style="margin-top: -0.5rem; margin-bottom: 1rem;">
+          CSV files must have a header row with a single <code>barcode</code> column. IDs are assigned by the database.
+        </p>
+
+        <div class="table-wrapper">
+          <table id="excludedTitlesTable">
+            <thead>
+              <tr>
+                <th style="width: 100px;">ID</th>
+                <th style="width: 200px;">Barcode</th>
+                <th>Title</th>
+                <th>Author</th>
+                <th style="width: 120px;">Library</th>
+                <th style="width: 180px;">Expires</th>
+                <th style="width: 180px; text-align: center;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="excludedTitlesBody">
+              <tr><td colspan="7" style="text-align: center; color: var(--text-secondary);">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script src="/excluded-titles.js"></script>
+</body>
+</html>

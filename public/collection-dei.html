@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Collection -> DEI - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const themeKey = 'collection-paradise-theme';
+
+      const themeFromStorage = () => {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          if (saved === 'light' || saved === 'dark') {
+            return saved;
+          }
+        } catch (_error) {
+          // Ignore storage access issues and fall back to system preference.
+        }
+
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      };
+
+      document.documentElement.setAttribute('data-theme', themeFromStorage());
+
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-collection-dei');
+      }
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === themeKey && (event.newValue === 'light' || event.newValue === 'dark')) {
+          document.documentElement.setAttribute('data-theme', event.newValue);
+        }
+      });
+
+      window.addEventListener('message', (event) => {
+        const data = event.data;
+        if (data && data.type === 'theme-change' && (data.theme === 'light' || data.theme === 'dark')) {
+          document.documentElement.setAttribute('data-theme', data.theme);
+        }
+      });
+    })();
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    .embed-collection-dei body {
+      padding-bottom: 0;
+    }
+    .embed-collection-dei header,
+    .embed-collection-dei footer {
+      display: none;
+    }
+    .embed-collection-dei main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.25rem;
+    }
+
+    .cd-charts-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.5rem;
+      margin-top: 1.5rem;
+    }
+    .cd-chart-panel {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-primary);
+      border-radius: 8px;
+      padding: 1.25rem;
+    }
+    .cd-chart-panel h3 {
+      margin: 0 0 0.75rem 0;
+      font-size: 1rem;
+      color: var(--text-primary);
+    }
+    .cd-chart-area {
+      display: flex;
+      gap: 1rem;
+      align-items: flex-start;
+    }
+    .cd-canvas-wrap {
+      flex: 0 0 220px;
+      width: 220px;
+      height: 220px;
+      position: relative;
+    }
+    .cd-canvas-wrap canvas {
+      width: 100% !important;
+      height: 100% !important;
+    }
+    .cd-legend {
+      flex: 1;
+      min-width: 0;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .cd-selection-bar {
+      margin-top: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 28px;
+    }
+    .cd-selected-label {
+      font-size: 0.85rem;
+      color: var(--accent-primary);
+      font-weight: 600;
+      display: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 280px;
+    }
+    #cdResultsTable {
+      table-layout: fixed;
+      width: 100%;
+      min-width: 1700px;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    #cdResultsTable thead th,
+    #cdResultsTable tbody td {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: top;
+      padding: 0.5rem 0.4rem;
+    }
+    #cdResultsTable tbody td {
+      max-width: 0;
+    }
+    #cdResultsTable a.book-title-link {
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: top;
+    }
+    .cd-clear-btn {
+      padding: 0.2rem 0.6rem;
+      font-size: 0.78rem;
+      cursor: pointer;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-primary);
+      border-radius: 4px;
+      color: var(--text-secondary);
+      display: none;
+      flex-shrink: 0;
+    }
+    .cd-clear-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--accent-primary);
+    }
+    @media (max-width: 800px) {
+      .cd-charts-row { grid-template-columns: 1fr; }
+      .cd-canvas-wrap { flex: 0 0 180px; width: 180px; height: 180px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Collection -> DEI</h1>
+    <nav class="nav-primary">
+      <button onclick="window.location.href='/'" class="nav-btn"><- Back to Main</button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active">
+      <h2>Collection -> DEI Distribution</h2>
+      <p style="color:var(--text-secondary);font-size:0.9rem;margin-top:-0.5rem;">
+        Click a slice or legend item to cross-filter the other chart. Ctrl+click library badges to select multiple.
+      </p>
+
+      <div class="stats-container">
+        <div class="stat-box">
+          <h3>Total Items</h3>
+          <div id="cdTotalItems" class="stat-value">-</div>
+        </div>
+        <div class="stat-box">
+          <h3>Selected Collection</h3>
+          <div id="cdSelectedCollection" class="stat-value" style="font-size:0.85rem;word-break:break-word;">-</div>
+        </div>
+        <div class="stat-box">
+          <h3>Selected DEI Category</h3>
+          <div id="cdSelectedDei" class="stat-value" style="font-size:0.75rem;word-break:break-word;">-</div>
+        </div>
+        <div class="stat-box">
+          <h3>Matching Items</h3>
+          <div id="cdMatchingItems" class="stat-value">-</div>
+        </div>
+      </div>
+
+      <div class="filter-section" style="margin-top:1rem;">
+        <h3>Filter by Library</h3>
+        <div class="filter-container">
+          <div id="cdLibraryBadges" class="library-data-badges-container">
+            <div class="library-badge active" data-library="all">All Libraries</div>
+          </div>
+        </div>
+        <small class="filter-help">Tip: Hold Ctrl and click to select multiple libraries</small>
+      </div>
+
+      <div class="filter-section" style="margin-top:0.75rem;">
+        <h3>Filter Options</h3>
+        <div class="filter-container" style="align-items:center; gap:0.5rem;">
+          <input type="checkbox" id="cdIncludeUnclassified" checked>
+          <label for="cdIncludeUnclassified" style="color:var(--text-primary); cursor:pointer;">
+            Include Unclassified
+          </label>
+        </div>
+      </div>
+
+      <div id="cdStatus" style="display:none;color:var(--text-secondary);padding:0.5rem 0;font-size:0.9rem;">Loading...</div>
+
+      <div class="cd-charts-row">
+        <div class="cd-chart-panel">
+          <h3>By Collection</h3>
+          <div class="cd-chart-area">
+            <div class="cd-canvas-wrap">
+              <canvas id="collectionChart"></canvas>
+            </div>
+            <div class="cd-legend" id="collectionLegend"></div>
+          </div>
+          <div class="cd-selection-bar">
+            <span class="cd-selected-label" id="collectionSelectedLabel"></span>
+            <button class="cd-clear-btn" id="clearCollectionBtn">X Clear</button>
+          </div>
+        </div>
+
+        <div class="cd-chart-panel">
+          <h3>By DEI Category</h3>
+          <div class="cd-chart-area">
+            <div class="cd-canvas-wrap">
+              <canvas id="deiChart"></canvas>
+            </div>
+            <div class="cd-legend" id="deiLegend"></div>
+          </div>
+          <div class="cd-selection-bar">
+            <span class="cd-selected-label" id="deiSelectedLabel"></span>
+            <button class="cd-clear-btn" id="clearDeiBtn">X Clear</button>
+          </div>
+        </div>
+
+        <div class="cd-chart-panel">
+          <h3>By Subject</h3>
+          <div class="cd-chart-area">
+            <div class="cd-canvas-wrap">
+              <canvas id="subjectChart"></canvas>
+            </div>
+            <div class="cd-legend" id="subjectLegend"></div>
+          </div>
+          <div class="cd-selection-bar">
+            <span class="cd-selected-label" id="subjectSelectedLabel"></span>
+            <button class="cd-clear-btn" id="clearSubjectBtn">X Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="upload-section" style="margin-top:1.5rem;">
+        <div class="action-container">
+          <div class="upload-options">
+            <h4>Download Data</h4>
+            <label style="display:flex;align-items:center;gap:0.5rem;color:var(--text-primary);font-size:0.9rem;margin-bottom:0.6rem;cursor:pointer;">
+              <input type="checkbox" id="cdPivotCsv">
+              Pivot CSV by collection and DEI category
+            </label>
+            <button id="cdDownloadBtn" class="action-btn" style="display:block;width:100%;">
+              <span class="btn-icon">Download</span> Download CSV
+            </button>
+            <div class="sharepoint-config">
+              Downloads items matching current collection and DEI selection (up to 10,000 rows)
+            </div>
+          </div>
+          <div class="upload-options">
+            <div id="cdDownloadStatus" style="color:var(--text-secondary);font-size:0.85rem;padding-top:0.5rem;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="results-section" style="margin-top:1.5rem;">
+        <div style="display:flex;align-items:center;gap:1rem;justify-content:space-between;flex-wrap:wrap;margin-bottom:0.75rem;">
+          <h3 style="margin:0;">Top 50 Items</h3>
+          <div id="cdTableInfo" style="color:var(--text-secondary);font-size:0.88rem;"></div>
+        </div>
+        <div class="table-wrapper" style="overflow-x: auto;">
+          <table id="cdResultsTable" style="table-layout: fixed; width: 100%; min-width: 1700px;">
+            <thead>
+              <tr>
+                <th style="width: 80px; min-width: 80px;">Library</th>
+                <th style="width: 110px; min-width: 110px;">Barcode</th>
+                <th style="width: 110px; min-width: 110px;">Call Number</th>
+                <th style="width: 120px; min-width: 120px;">Collection</th>
+                <th style="width: 80px; min-width: 80px;">Type</th>
+                <th style="width: 90px; min-width: 90px;">Status</th>
+                <th style="width: 120px; min-width: 120px;">Author</th>
+                <th style="width: 180px; min-width: 180px;">Title</th>
+                <th style="width: 100px; min-width: 100px;">Category 1</th>
+                <th style="width: 100px; min-width: 100px;">Category 2</th>
+                <th style="width: 180px; min-width: 180px;">DEI Categories</th>
+                <th style="width: 340px; min-width: 340px;">Subjects</th>
+                <th style="width: 100px; min-width: 100px;">Created Date</th>
+                <th style="width: 110px; min-width: 110px;">Last Activity</th>
+                <th style="width: 100px; min-width: 100px;">Total Charges</th>
+                <th style="width: 80px; min-width: 80px;">Price</th>
+              </tr>
+            </thead>
+            <tbody id="cdResultsBody">
+              <tr><td colspan="16" style="text-align:center;color:var(--text-secondary);padding:2rem;">Select a collection or DEI category to see items.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script src="/collection-dei.js"></script>
+</body>
+</html>

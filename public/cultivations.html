@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cultivations - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Cultivations</h1>
+    <nav class="nav-primary">
+      <button onclick="window.location.href='/gardens.html'" class="nav-btn">← Back to Gardens</button>
+      <button onclick="window.location.href='/'" class="nav-btn">Main Menu</button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active">
+      <h2>Cultivations for Garden: <span id="gardenIdDisplay">Loading...</span></h2>
+
+      <div id="cultivationsDetailsContent">
+        <div class="no-selection-message">
+          <p>Select a garden from the Gardens list to view its cultivations.</p>
+          <button onclick="window.location.href='/gardens.html'" style="padding: 0.75rem 1.5rem; margin-top: 1rem; cursor: pointer;">Go to Gardens</button>
+        </div>
+      </div>
+
+      <div id="cultivationsDetailsData" style="display: none;">
+        <div style="margin-bottom: 1.5rem;">
+          <button onclick="window.location.href='/gardens.html'" style="padding: 0.5rem 1rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-primary);">← Back to Gardens</button>
+          <button id="refreshCultivationsBtn" style="padding: 0.5rem 1rem; margin-left: 0.5rem; cursor: pointer; background: var(--bg-tertiary); border: 1px solid var(--border-primary); border-radius: 4px; color: var(--text-primary);">🔄 Refresh</button>
+        </div>
+
+        <div class="results-section">
+          <h3>Cultivations</h3>
+          <div id="cultivationsDetailsResultsInfo">Loading cultivations...</div>
+
+          <!-- Filter Controls -->
+          <div style="margin: 1rem 0; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between;">
+            <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: center;">
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <input type="checkbox" id="cultivationsDetailsIncludeDeletedCheckbox">
+                <label for="cultivationsDetailsIncludeDeletedCheckbox" style="margin: 0; cursor: pointer;">Include Deleted</label>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <label for="cultivationsDetailsModeFilter" style="margin: 0; font-weight: 500;">Mode:</label>
+                <select id="cultivationsDetailsModeFilter" style="padding: 0.4rem; border-radius: 4px; border: 1px solid var(--border-primary); background: var(--bg-secondary); color: var(--text-primary);">
+                  <option value="">All</option>
+                  <option value="weeding">Weeding</option>
+                  <option value="find">Find</option>
+                  <option value="transfer">Transfer</option>
+                </select>
+              </div>
+
+              <div style="color: var(--text-secondary); font-size: 0.9rem; font-style: italic;">
+                Click column headers to sort
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              <span id="cultivationsDetailsSelectedCount" style="color: var(--text-secondary); font-size: 0.9rem;"></span>
+              <button id="cultivationsDetailsBatchDeleteBtn" class="delete-btn" style="display: none;">Delete Selected</button>
+            </div>
+          </div>
+
+          <div class="table-wrapper">
+            <table id="cultivationsDetailsResultsTable">
+              <thead>
+                <tr>
+                  <th style="width: 40px;"><input type="checkbox" id="cultivationsDetailsSelectAllCheckbox" title="Select all"></th>
+                  <th>Cultivation ID</th>
+                  <th class="sortable" data-sort="name">Name <span class="sort-arrow"></span></th>
+                  <th class="sortable" data-sort="mode">Mode <span class="sort-arrow"></span></th>
+                  <th>Libraries</th>
+                  <th>Collections</th>
+                  <th>BISAC</th>
+                  <th>Author</th>
+                  <th>Title</th>
+                  <th>Subject</th>
+                  <th>Filter Params</th>
+                  <th class="sortable" data-sort="created_date">Created Date <span class="sort-arrow"></span></th>
+                  <th class="sortable" data-sort="edited_date">Edited Date <span class="sort-arrow"></span></th>
+                  <th>Deleted</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script src="/cultivations.js"></script>
+</body>
+</html>

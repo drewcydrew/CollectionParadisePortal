@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkouts Analysis</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    /* ── Charts grid ─────────────────────────────────────────── */
+    .analysis-charts-grid {
+      display: flex;
+      gap: 1.5rem;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      margin-top: 1rem;
+    }
+    .bar-panel  { flex: 1 1 0; min-width: 280px; }
+    .pie-panel  { flex: 0 0 300px; min-width: 240px; }
+    @media (max-width: 900px) {
+      .pie-panel { flex: 1 1 100%; }
+    }
+
+    /* ── Dual-range period slider ────────────────────────────── */
+    .dual-range-wrapper {
+      position: relative;
+      height: 2.5rem;
+      display: flex;
+      align-items: center;
+    }
+    .dual-range-track {
+      position: absolute;
+      width: 100%;
+      height: 4px;
+      background: var(--bg-tertiary, #E8E8E8);
+      border-radius: 2px;
+    }
+    .dual-range-fill {
+      position: absolute;
+      height: 4px;
+      background: var(--accent-primary, #0A0A0A);
+      border-radius: 2px;
+      pointer-events: none;
+    }
+    .dual-range {
+      position: absolute;
+      width: 100%;
+      height: 4px;
+      background: transparent;
+      -webkit-appearance: none;
+      appearance: none;
+      pointer-events: none;
+      outline: none;
+      margin: 0;
+      padding: 0;
+    }
+    .dual-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent-primary, #0A0A0A);
+      border: 2px solid var(--bg-primary, #fff);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+      pointer-events: all;
+      cursor: pointer;
+    }
+    .dual-range::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent-primary, #0A0A0A);
+      border: 2px solid var(--bg-primary, #fff);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+      pointer-events: all;
+      cursor: pointer;
+      border: none;
+    }
+    .dual-range::-moz-range-track { background: transparent; }
+
+    /* ── Range summary badge ─────────────────────────────────── */
+    .range-summary-badge {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      background: var(--bg-secondary);
+      padding: 0.25rem 0.75rem;
+      border-radius: 1rem;
+      border: 1px solid var(--border-primary);
+      white-space: nowrap;
+    }
+
+    /* ── Pie chart legend ────────────────────────────────────── */
+    .pie-legend-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.2rem 0;
+      font-size: 0.85rem;
+    }
+    .pie-legend-color {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+    .pie-legend-label {
+      flex: 1;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pie-legend-count {
+      font-weight: 600;
+      color: var(--text-primary);
+      min-width: 3rem;
+      text-align: right;
+    }
+    .pie-legend-pct {
+      color: var(--text-secondary);
+      min-width: 3rem;
+      text-align: right;
+    }
+
+    /* ── Filter panels (two-column horizontal layout) ─────── */
+    .filter-panels-row {
+      display: flex;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    .filter-panel {
+      flex: 1 1 260px;
+      min-width: 220px;
+    }
+    .filter-panel h3 {
+      margin-top: 0;
+      margin-bottom: 0.5rem;
+    }
+    #libFilterBadges,
+    #colFilterBadges,
+    #statusFilterBadges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    /* ── Comparison period panels ────────────────────────────── */
+    .comparison-panels-row {
+      display: flex;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+      margin-top: 1rem;
+    }
+    .period-panel {
+      flex: 1 1 300px;
+      min-width: 260px;
+    }
+    .period-panel h3 {
+      margin-top: 0;
+      margin-bottom: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Checkouts Analysis</h1>
+    <nav class="nav-primary">
+      <button onclick="window.location.href='/'" class="nav-btn">← Home</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Loading indicator -->
+    <div id="loadingMessage" style="display:none;" class="results-section"></div>
+
+    <!-- Summary stats -->
+    <div id="statsSummary" class="stats-container" style="display:none;">
+      <div class="stat-box">
+        <h3>Total Checkouts</h3>
+        <div id="statTotal" class="stat-value">—</div>
+      </div>
+      <div class="stat-box">
+        <h3>Date Range</h3>
+        <div id="statDateRange" class="stat-value">—</div>
+      </div>
+      <div class="stat-box">
+        <h3>Libraries</h3>
+        <div id="statLibraries" class="stat-value">—</div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="analysis-charts-grid">
+
+      <!-- Bar chart -->
+      <div class="bar-panel results-section">
+        <h3>Checkouts Over Time</h3>
+        <div id="barChartInfo"></div>
+        <div style="position:relative; height:320px;">
+          <canvas id="barChart"></canvas>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- Period comparison -->
+    <div class="comparison-panels-row">
+
+      <!-- Period A -->
+      <div class="period-panel results-section">
+        <h3>Period A <span id="piePeriodLabelA" style="font-size:0.8rem; font-weight:400; color:var(--text-secondary);"></span></h3>
+        <div id="rangeContainerA" style="display:none; padding:0 0.25rem;">
+          <div class="dual-range-wrapper">
+            <div class="dual-range-track"></div>
+            <div id="rangeFillA" class="dual-range-fill"></div>
+            <input type="range" id="rangeMinA" class="dual-range" min="0" max="100" value="0"   step="1">
+            <input type="range" id="rangeMaxA" class="dual-range" min="0" max="100" value="100" step="1">
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.5rem; gap:0.5rem;">
+            <span id="rangeMinLabelA" style="font-size:0.85rem; color:var(--text-secondary); min-width:5.5rem;"></span>
+            <span id="rangeSummaryA"  class="range-summary-badge"></span>
+            <span id="rangeMaxLabelA" style="font-size:0.85rem; color:var(--text-secondary); min-width:5.5rem; text-align:right;"></span>
+          </div>
+        </div>
+        <div id="pieChartInfoA"></div>
+        <div style="position:relative; max-width:260px; margin:0.75rem auto 0;">
+          <canvas id="pieChartA"></canvas>
+        </div>
+        <div id="pieLegendA" style="margin-top:1rem;"></div>
+      </div>
+
+      <!-- Period B -->
+      <div class="period-panel results-section">
+        <h3>Period B <span id="piePeriodLabelB" style="font-size:0.8rem; font-weight:400; color:var(--text-secondary);"></span></h3>
+        <div id="rangeContainerB" style="display:none; padding:0 0.25rem;">
+          <div class="dual-range-wrapper">
+            <div class="dual-range-track"></div>
+            <div id="rangeFillB" class="dual-range-fill"></div>
+            <input type="range" id="rangeMinB" class="dual-range" min="0" max="100" value="0"   step="1">
+            <input type="range" id="rangeMaxB" class="dual-range" min="0" max="100" value="100" step="1">
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.5rem; gap:0.5rem;">
+            <span id="rangeMinLabelB" style="font-size:0.85rem; color:var(--text-secondary); min-width:5.5rem;"></span>
+            <span id="rangeSummaryB"  class="range-summary-badge"></span>
+            <span id="rangeMaxLabelB" style="font-size:0.85rem; color:var(--text-secondary); min-width:5.5rem; text-align:right;"></span>
+          </div>
+        </div>
+        <div id="pieChartInfoB"></div>
+        <div style="position:relative; max-width:260px; margin:0.75rem auto 0;">
+          <canvas id="pieChartB"></canvas>
+        </div>
+        <div id="pieLegendB" style="margin-top:1rem;"></div>
+      </div>
+
+    </div>
+
+    <!-- Filters -->
+    <div class="filter-section">
+      <div class="filter-panels-row">
+        <div class="filter-panel">
+          <h3>Filter by Library <small class="filter-help" style="font-weight:400;">(updates charts instantly)</small></h3>
+          <div class="filter-container">
+            <div id="libFilterBadges"></div>
+          </div>
+          <small class="filter-help">Click to select one library. Hold Ctrl/⌘ to toggle individual libraries.</small>
+        </div>
+        <div class="filter-panel">
+          <h3>Filter by Collection <small class="filter-help" style="font-weight:400;">(reloads data from server)</small></h3>
+          <div class="filter-container">
+            <div id="colFilterBadges"></div>
+          </div>
+          <small class="filter-help">Click to select one. Hold Ctrl/⌘ to toggle. Changing the selection reloads data.</small>
+        </div>
+        <div class="filter-panel">
+          <h3>Filter by Status <small class="filter-help" style="font-weight:400;">(updates charts instantly)</small></h3>
+          <div class="filter-container">
+            <div id="statusFilterBadges"></div>
+          </div>
+          <small class="filter-help">Click to select one status type. Hold Ctrl/⌘ to toggle individual statuses.</small>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <footer>
+    <p>Collection Paradise Data Management Interface</p>
+  </footer>
+
+  <script src="/checkout-analysis.js"></script>
+</body>
+</html>

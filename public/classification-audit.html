@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Classification Audit - Collection Paradise</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const themeKey = 'collection-paradise-theme';
+
+      const themeFromStorage = () => {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          if (saved === 'light' || saved === 'dark') {
+            return saved;
+          }
+        } catch (_error) {
+          // Ignore storage access issues and fall back to system preference.
+        }
+
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      };
+
+      document.documentElement.setAttribute('data-theme', themeFromStorage());
+
+      if (params.get('embed') === '1') {
+        document.documentElement.classList.add('embed-classification-audit');
+      }
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === themeKey && (event.newValue === 'light' || event.newValue === 'dark')) {
+          document.documentElement.setAttribute('data-theme', event.newValue);
+        }
+      });
+
+      window.addEventListener('message', (event) => {
+        const data = event.data;
+        if (data && data.type === 'theme-change' && (data.theme === 'light' || data.theme === 'dark')) {
+          document.documentElement.setAttribute('data-theme', data.theme);
+        }
+      });
+    })();
+  </script>
+  <style>
+    .embed-classification-audit body {
+      padding-bottom: 0;
+    }
+    .embed-classification-audit header,
+    .embed-classification-audit footer {
+      display: none;
+    }
+    .embed-classification-audit main {
+      max-width: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0.5rem;
+    }
+    .embed-classification-audit .table-wrapper {
+      max-height: none;
+      overflow: visible;
+    }
+    .audit-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: end;
+      margin: 1rem 0;
+    }
+    .audit-toolbar .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      min-width: 160px;
+    }
+    .audit-toolbar label {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+    .audit-toolbar input,
+    .audit-toolbar select,
+    .audit-toolbar button {
+      min-height: 36px;
+      border-radius: 6px;
+    }
+    .audit-status {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      margin-top: 0.5rem;
+    }
+    .audit-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin: 0.75rem 0;
+    }
+    .summary-pill {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-primary);
+      border-radius: 999px;
+      padding: 0.45rem 0.8rem;
+      font-size: 0.8rem;
+      color: var(--text-primary);
+    }
+    .table-wrapper {
+      max-height: 68vh;
+      overflow: auto;
+    }
+    .audit-table td,
+    .audit-table th {
+      white-space: nowrap;
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      vertical-align: top;
+    }
+    .missing {
+      background: rgba(239, 68, 68, 0.08);
+    }
+    .tag {
+      display: inline-block;
+      padding: 0.12rem 0.45rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-primary);
+      color: var(--text-primary);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Paradise - Classification Audit</h1>
+    <nav class="nav-primary">
+      <button onclick="window.location.href='/'" class="nav-btn"><- Back to Main</button>
+      <button id="themeToggleBtn" class="nav-btn theme-toggle" type="button" aria-label="Toggle dark mode" aria-pressed="false">
+        <span class="theme-toggle-icon" aria-hidden="true">🌙</span>
+        <span class="theme-toggle-label">Dark</span>
+      </button>
+      <button id="logoutBtn" class="nav-btn" style="margin-left: auto;">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="section active">
+      <h2>Classification Audit</h2>
+      <p class="instructions" style="margin-bottom: 0.25rem;">Audit barcode-linked subject and DEI mappings against the main book data, with a focus on unclassified items.</p>
+
+      <div class="audit-summary" id="auditSummary"></div>
+
+      <div class="audit-toolbar">
+        <div class="field">
+          <label for="auditLibrary">Library</label>
+          <select id="auditLibrary"></select>
+        </div>
+        <div class="field">
+          <label for="auditCollection">Collection</label>
+          <select id="auditCollection"></select>
+        </div>
+        <div class="field">
+          <label for="auditSubject">Subject contains</label>
+          <input id="auditSubject" type="text" placeholder="e.g. historical" />
+        </div>
+        <div class="field">
+          <label for="auditBisac">BISAC</label>
+          <select id="auditBisac"></select>
+        </div>
+        <div class="field">
+          <label for="auditGeography">Geography</label>
+          <select id="auditGeography"></select>
+        </div>
+        <div class="field">
+          <label for="auditDei">DEI Category</label>
+          <select id="auditDei"></select>
+        </div>
+        <div class="field" style="min-width: 180px;">
+          <label>&nbsp;</label>
+          <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer; min-height:36px;">
+            <input id="auditUnclassifiedOnly" type="checkbox" />
+            Unclassified only
+          </label>
+        </div>
+        <div class="field" style="min-width: 120px;">
+          <label>&nbsp;</label>
+          <button id="auditApplyBtn" class="action-btn">Apply filters</button>
+        </div>
+        <div class="field" style="min-width: 120px;">
+          <label>&nbsp;</label>
+          <button id="auditExportBtn" class="action-btn secondary">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="audit-status" id="auditStatus">Loading...</div>
+
+      <div class="results-section" style="margin-top: 1rem;">
+        <div class="table-wrapper">
+          <table class="audit-table" id="auditTable">
+            <thead>
+              <tr>
+                <th>Library</th>
+                <th>Barcode</th>
+                <th>Author</th>
+                <th>Title</th>
+                <th>Collection</th>
+                <th>BISAC</th>
+                <th>Geography</th>
+                <th>Subject</th>
+                <th>DEI Mapping</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="auditTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="audit-toolbar" style="margin-top: 1rem;">
+        <div class="field">
+          <label for="auditPageSize">Page size</label>
+          <select id="auditPageSize">
+            <option value="50">50</option>
+            <option value="100">100</option>
+            <option value="250">250</option>
+          </select>
+        </div>
+        <div class="field" style="flex:1; min-width: 200px;">
+          <label>&nbsp;</label>
+          <div style="display:flex; gap:0.5rem; align-items:center;">
+            <button id="auditPrevBtn" class="action-btn secondary">Previous</button>
+            <span id="auditPageInfo" style="min-width:120px; text-align:center; color:var(--text-secondary);">Page 1</span>
+            <button id="auditNextBtn" class="action-btn secondary">Next</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function applyThemePreference(theme) {
+      const normalizedTheme = theme === 'dark' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', normalizedTheme);
+
+      const themeToggleBtn = document.getElementById('themeToggleBtn');
+      if (!themeToggleBtn) return;
+
+      const icon = themeToggleBtn.querySelector('.theme-toggle-icon');
+      const label = themeToggleBtn.querySelector('.theme-toggle-label');
+
+      const isDark = normalizedTheme === 'dark';
+      themeToggleBtn.setAttribute('aria-pressed', String(isDark));
+      themeToggleBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+      if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+      if (label) label.textContent = isDark ? 'Light' : 'Dark';
+    }
+
+    const auditState = {
+      page: 1,
+      pageSize: 50,
+      totalPages: 1,
+      total: 0,
+      filters: {},
+      lastSummary: null,
+    };
+    let lastReportedFrameHeight = 0;
+
+    function notifyParentFrameHeight() {
+      if (window === window.parent) return;
+
+      const root = document.documentElement || document.body;
+      const body = document.body;
+      const height = Math.max(
+        root ? root.scrollHeight : 0,
+        body ? body.scrollHeight : 0,
+        root ? root.offsetHeight : 0,
+        body ? body.offsetHeight : 0,
+        root ? root.clientHeight : 0,
+        body ? body.clientHeight : 0
+      );
+
+      if (!height) return;
+
+      const nextHeight = Math.ceil(height);
+      if (Math.abs(nextHeight - lastReportedFrameHeight) < 12) return;
+
+      lastReportedFrameHeight = nextHeight;
+      window.parent.postMessage({
+        type: 'resize-embedded-frame',
+        frameId: 'classificationAuditFrame',
+        height: nextHeight,
+      }, '*');
+    }
+
+    function setStatus(message) {
+      const el = document.getElementById('auditStatus');
+      if (el) el.textContent = message;
+    }
+
+    function setSummary(summary) {
+      const el = document.getElementById('auditSummary');
+      if (!el) return;
+      el.innerHTML = '';
+
+      if (!summary || !Array.isArray(summary)) {
+        return;
+      }
+
+      summary.forEach(item => {
+        const pill = document.createElement('div');
+        pill.className = 'summary-pill';
+        pill.textContent = item;
+        el.appendChild(pill);
+      });
+    }
+
+    function buildQueryParams() {
+      const params = new URLSearchParams();
+      if (auditState.filters.libraryCode) params.set('libraryCode', auditState.filters.libraryCode);
+      if (auditState.filters.collection) params.set('collection', auditState.filters.collection);
+      if (auditState.filters.subject) params.set('subject', auditState.filters.subject);
+      if (auditState.filters.bisac) params.set('bisac', auditState.filters.bisac);
+      if (auditState.filters.geography) params.set('geography', auditState.filters.geography);
+      if (auditState.filters.deiCategory) params.set('deiCategory', auditState.filters.deiCategory);
+      if (auditState.filters.unclassifiedOnly) params.set('unclassifiedOnly', 'true');
+      params.set('limit', String(auditState.pageSize));
+      params.set('page', String(auditState.page));
+      return params;
+    }
+
+    function renderTable(rows) {
+      const tbody = document.getElementById('auditTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      if (!rows || rows.length === 0) {
+        const row = document.createElement('tr');
+        row.innerHTML = '<td colspan="10" style="text-align:center;color:var(--text-secondary);">No matching records.</td>';
+        tbody.appendChild(row);
+        return;
+      }
+
+      const createItemLink = (label, barcode) => {
+        const link = document.createElement('a');
+        link.className = 'book-title-link';
+        link.textContent = label || 'N/A';
+
+        if (barcode) {
+          link.href = `/item-details.html?barcode=${encodeURIComponent(barcode)}`;
+        } else {
+          link.href = '#';
+          link.onclick = (event) => event.preventDefault();
+          link.style.cursor = 'default';
+        }
+
+        return link;
+      };
+
+      rows.forEach((row) => {
+        const tr = document.createElement('tr');
+        const isMissing = row.is_unclassified === true || row.bisac === 'Unclassified' || row.geography === 'Unclassified' || !row.subject || !row.dei_categories;
+        if (isMissing) tr.classList.add('missing');
+
+        const libraryCell = tr.insertCell();
+        libraryCell.textContent = row.item_library_code || 'N/A';
+
+        const barcodeCell = tr.insertCell();
+        if (row.item_barcode) {
+          barcodeCell.appendChild(createItemLink(row.item_barcode, row.item_barcode));
+        } else {
+          barcodeCell.textContent = 'N/A';
+        }
+
+        const authorCell = tr.insertCell();
+        authorCell.textContent = row.catalog_author || 'N/A';
+
+        const titleCell = tr.insertCell();
+        if (row.item_barcode) {
+          titleCell.appendChild(createItemLink(row.catalog_title || 'N/A', row.item_barcode));
+        } else {
+          titleCell.textContent = row.catalog_title || 'N/A';
+        }
+
+        const collectionCell = tr.insertCell();
+        collectionCell.textContent = row.item_collection || 'Unknown';
+
+        const bisacCell = tr.insertCell();
+        bisacCell.innerHTML = (row.bisac === 'Unclassified' || !row.bisac) ? '<span class="tag">Unclassified</span>' : row.bisac;
+
+        const geographyCell = tr.insertCell();
+        geographyCell.innerHTML = (row.geography === 'Unclassified' || !row.geography) ? '<span class="tag">Unclassified</span>' : row.geography;
+
+        const subjectCell = tr.insertCell();
+        subjectCell.innerHTML = row.subject || '<span class="tag">No subject</span>';
+
+        const deiCell = tr.insertCell();
+        deiCell.innerHTML = row.dei_categories || '<span class="tag">No DEI mapping</span>';
+
+        const statusCell = tr.insertCell();
+        statusCell.innerHTML = row.is_unclassified ? '<span class="tag">Unclassified</span>' : 'Mapped';
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderPageInfo() {
+      const el = document.getElementById('auditPageInfo');
+      if (!el) return;
+      el.textContent = `Page ${auditState.page} of ${auditState.totalPages}`;
+    }
+
+    function updatePaginationState() {
+      document.getElementById('auditPrevBtn').disabled = auditState.page <= 1;
+      document.getElementById('auditNextBtn').disabled = auditState.page >= auditState.totalPages;
+      renderPageInfo();
+    }
+
+    async function loadAuditData() {
+      setStatus('Loading audit records...');
+      const params = buildQueryParams();
+
+      try {
+        const res = await fetch(`/api/classification-audit?${params.toString()}`);
+        const payload = await res.json();
+        if (!res.ok) throw new Error(payload.error || 'Failed to load classification audit');
+
+        const rows = payload.rows || [];
+        auditState.total = Number(payload.pagination?.total || 0);
+        auditState.totalPages = Number(payload.pagination?.totalPages || 1);
+        auditState.page = Number(payload.pagination?.page || 1);
+
+        renderTable(rows);
+        updatePaginationState();
+        window.setTimeout(notifyParentFrameHeight, 50);
+
+        const summary = [];
+        summary.push(`${auditState.total.toLocaleString()} matching items`);
+        summary.push(`${rows.filter(r => r.is_unclassified).length.toLocaleString()} unclassified`);
+        summary.push(`${rows.filter(r => !r.subject || r.subject === 'No subject').length.toLocaleString()} missing subject`);
+        summary.push(`${rows.filter(r => !r.dei_categories || r.dei_categories === 'No DEI mapping').length.toLocaleString()} missing DEI`);
+        setSummary(summary);
+        setStatus(`Showing ${rows.length} of ${auditState.total.toLocaleString()} records.`);
+      } catch (error) {
+        console.error('[classification-audit]', error);
+        setStatus(error.message || 'Unable to load audit data.');
+        renderTable([]);
+      }
+    }
+
+    function refreshFiltersFromForm() {
+      auditState.filters = {
+        libraryCode: document.getElementById('auditLibrary').value || '',
+        collection: document.getElementById('auditCollection').value || '',
+        subject: document.getElementById('auditSubject').value.trim(),
+        bisac: document.getElementById('auditBisac').value || '',
+        geography: document.getElementById('auditGeography').value || '',
+        deiCategory: document.getElementById('auditDei').value || '',
+        unclassifiedOnly: document.getElementById('auditUnclassifiedOnly').checked,
+      };
+      auditState.page = 1;
+    }
+
+    function fillSelectOptions(selectId, values, placeholder) {
+      const select = document.getElementById(selectId);
+      if (!select) return;
+      const options = [''];
+      values.forEach(value => options.push(value));
+      select.innerHTML = options.map((value) => {
+        if (!value) return `<option value="">${placeholder}</option>`;
+        return `<option value="${value}">${value}</option>`;
+      }).join('');
+    }
+
+    async function loadOptions() {
+      try {
+        const [libraryRes, collectionRes, bisacRes, geographyRes, deiRes] = await Promise.all([
+          fetch('/api/library-codes'),
+          fetch('/api/collection-bisac?libraryCode='),
+          fetch('/api/bisac/map'),
+          fetch('/api/geographic/locations'),
+          fetch('/api/dei-categories'),
+        ]);
+
+        const libraryData = libraryRes.ok ? await libraryRes.json() : [];
+        const collectionData = collectionRes.ok ? await collectionRes.json() : { collections: [] };
+        const bisacData = bisacRes.ok ? await bisacRes.json() : { rows: [] };
+        const geographyData = geographyRes.ok ? await geographyRes.json() : { locations: [] };
+        const deiData = deiRes.ok ? await deiRes.json() : [];
+
+        const libraryCodes = Array.isArray(libraryData) ? libraryData.map(v => String(v)) : [];
+        const collections = Array.isArray(collectionData.collections) ? collectionData.collections : [];
+        const bisacValues = Array.isArray(bisacData.rows) ? [...new Set(bisacData.rows.map(r => String(r.code || r.category || '')).filter(Boolean))] : [];
+        const geographyValues = Array.isArray(geographyData.locations) ? geographyData.locations.map(v => String(v.location || v || '')) : [];
+        const deiValues = Array.isArray(deiData) ? deiData.map(v => String(v)) : [];
+
+        fillSelectOptions('auditLibrary', ['All libraries', ...libraryCodes], 'All libraries');
+        fillSelectOptions('auditCollection', ['All collections', ...collections], 'All collections');
+        fillSelectOptions('auditBisac', ['Any BISAC', ...bisacValues, 'Unclassified'], 'Any BISAC');
+        fillSelectOptions('auditGeography', ['Any geography', ...geographyValues, 'Unclassified'], 'Any geography');
+        fillSelectOptions('auditDei', ['Any DEI', ...deiValues, 'Unclassified'], 'Any DEI');
+      } catch (error) {
+        console.error('[classification-audit] Option load failed', error);
+      }
+    }
+
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    if (themeToggleBtn) {
+      themeToggleBtn.addEventListener('click', () => {
+        const currentTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
+
+        try {
+          localStorage.setItem('collection-paradise-theme', nextTheme);
+        } catch (_error) {
+          // Ignore storage issues.
+        }
+
+        applyThemePreference(nextTheme);
+        window.parent.postMessage({ type: 'theme-change', theme: nextTheme }, '*');
+      });
+    }
+
+    document.getElementById('auditApplyBtn').addEventListener('click', () => {
+      refreshFiltersFromForm();
+      loadAuditData();
+    });
+
+    document.getElementById('auditPrevBtn').addEventListener('click', () => {
+      if (auditState.page > 1) {
+        auditState.page -= 1;
+        loadAuditData();
+      }
+    });
+
+    document.getElementById('auditNextBtn').addEventListener('click', () => {
+      if (auditState.page < auditState.totalPages) {
+        auditState.page += 1;
+        loadAuditData();
+      }
+    });
+
+    document.getElementById('auditPageSize').addEventListener('change', (event) => {
+      auditState.pageSize = Number(event.target.value) || 50;
+      auditState.page = 1;
+      loadAuditData();
+    });
+
+    document.getElementById('auditExportBtn').addEventListener('click', async () => {
+      const params = buildQueryParams();
+      params.set('format', 'csv');
+      window.location.href = `/api/classification-audit?${params.toString()}`;
+    });
+
+    window.addEventListener('load', notifyParentFrameHeight);
+    window.addEventListener('resize', notifyParentFrameHeight);
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      applyThemePreference(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+      await loadOptions();
+      refreshFiltersFromForm();
+      await loadAuditData();
+      window.setTimeout(notifyParentFrameHeight, 100);
+    });
+  </script>
+</body>
+</html>
