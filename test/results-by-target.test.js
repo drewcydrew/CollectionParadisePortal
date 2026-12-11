@@ -268,7 +268,7 @@ test('results-by-target keeps items aligned with barcodes at the 5,000-barcode c
   }
 });
 
-test('results-by-target honours an export limit up to 20,000 and clamps beyond it', async () => {
+test('results-by-target honours an export limit up to 50,000 and clamps beyond it', async () => {
   const limits = [];
   const server = await startResultsByTarget({
     async query(_sql, params) {
@@ -289,7 +289,7 @@ test('results-by-target honours an export limit up to 20,000 and clamps beyond i
 
     await (await fetch(`${base}&limit=999999`)).json();
     await (await fetch(`${base}&limit=nonsense`)).json();
-    assert.deepEqual(limits, [12001, 20001, 5001]);
+    assert.deepEqual(limits, [12001, 50001, 5001]);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

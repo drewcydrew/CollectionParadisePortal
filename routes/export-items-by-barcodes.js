@@ -1,12 +1,20 @@
 const express = require('express');
 
 // POST /api/export-items-by-barcodes
-// Body: { barcodes: string[], healthReasons?: { [barcode]: string[] } }
+// Body: {
+//   barcodes: string[],
+//   reasons?: { [barcode]: string },  // per-item text for the Reason column
+//   reason?: string,                  // Reason text for rows without an entry in `reasons`
+//   healthReasons?: { [barcode]: string[] },  // older app builds: health attribute codes
+// }
 // Returns a CSV of item details for up to MAX_EXPORT_BARCODES barcodes, in the order given.
 // Unlike results-by-barcodes it skips transaction history, so large exports stay fast.
+// Current app builds send at most 5,000 barcodes per request and split larger exports into
+// several requests; the higher per-request cap keeps older builds (one request) working.
 
 const MAX_EXPORT_BARCODES = 20000;
 const QUERY_BATCH_SIZE = 2000;
+const MAX_REASON_LENGTH = 500;
 
 const HEALTH_REASON_LABELS = {
   doa: 'DOA',
@@ -30,7 +38,7 @@ const COLUMNS = [
   ['Last activity', (row) => formatDate(row?.item_last_activity_date)],
   ['Total checkouts', (row) => row?.item_legacy_total_charges],
   ['Price', (row) => row?.item_price],
-  ['Health reasons', (row, barcode, reasons) => formatReasons(reasons)],
+  ['Reason', (row, barcode, reason) => reason],
 ];
 
 function formatDate(value) {
@@ -41,11 +49,27 @@ function formatDate(value) {
   return String(value);
 }
 
-function formatReasons(reasons) {
-  if (!Array.isArray(reasons)) return '';
-  return reasons
+// Health attribute codes from older app builds, e.g. ['dead', 'age'] -> 'Health: Dead; Old'.
+function formatHealthReasons(reasons) {
+  if (!Array.isArray(reasons) || reasons.length === 0) return '';
+  const labels = reasons
     .map((reason) => HEALTH_REASON_LABELS[String(reason).toLowerCase()] ?? String(reason))
     .join('; ');
+  return `Health: ${labels}`;
+}
+
+function cleanReason(value) {
+  if (typeof value !== 'string') return '';
+  return value.trim().slice(0, MAX_REASON_LENGTH);
+}
+
+// Reason for one row: its own text, then the shared text, then legacy health reasons.
+function reasonFor(barcode, { reasons, reason, healthReasons }) {
+  return cleanReason(reasons[barcode]) || reason || formatHealthReasons(healthReasons[barcode]);
+}
+
+function readObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 }
 
 // Quote every field; neutralise values a spreadsheet would run as a formula.
@@ -103,10 +127,13 @@ module.exports = function(pool, TABLES) {
         maxSupported: MAX_EXPORT_BARCODES,
       });
     }
-    const healthReasons = req.body?.healthReasons && typeof req.body.healthReasons === 'object'
-      ? req.body.healthReasons
-      : {};
+    const reasonSources = {
+      reasons: readObject(req.body?.reasons),
+      reason: cleanReason(req.body?.reason),
+      healthReasons: readObject(req.body?.healthReasons),
+    };
 
+    const startedAt = Date.now();
     try {
       const rowsByBarcode = new Map();
       for (let start = 0; start < barcodes.length; start += QUERY_BATCH_SIZE) {
@@ -132,10 +159,13 @@ module.exports = function(pool, TABLES) {
       const lines = [COLUMNS.map(([header]) => csvField(header)).join(',')];
       for (const barcode of barcodes) {
         const row = rowsByBarcode.get(barcode) ?? null;
-        const reasons = healthReasons[barcode];
-        lines.push(COLUMNS.map(([, read]) => csvField(read(row, barcode, reasons))).join(','));
+        const reason = reasonFor(barcode, reasonSources);
+        lines.push(COLUMNS.map(([, read]) => csvField(read(row, barcode, reason))).join(','));
       }
 
+      console.log(
+        `export-items-by-barcodes: ${barcodes.length} requested, ${rowsByBarcode.size} found in ${Date.now() - startedAt} ms`,
+      );
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="${safeFileName(req.body?.fileName)}"`);
       res.setHeader('X-Export-Found', String(rowsByBarcode.size));

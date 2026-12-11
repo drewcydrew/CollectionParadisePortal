@@ -3,8 +3,9 @@ const { prepareTargetSelection } = require('./target-selection');
 const { HEALTHY_ITEM_METRICS } = require('./healthy-items-query');
 
 const DEFAULT_MAX_RESULTS = 5000;
-// Exports may ask for more rows with ?limit=, up to this cap.
-const MAX_EXPORT_RESULTS = 20000;
+// Spreadsheet exports may ask for more rows with ?limit=, up to this cap (the app's export limit).
+// Rows are only a barcode and its health attributes, so 50,000 is a few MB of JSON.
+const MAX_EXPORT_RESULTS = 50000;
 
 function resolveLimit(raw) {
   if (raw == null || raw === '') return DEFAULT_MAX_RESULTS;

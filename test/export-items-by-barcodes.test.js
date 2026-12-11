@@ -30,7 +30,7 @@ async function readCsv(response) {
   return new TextDecoder().decode(bytes.slice(3)).trimEnd().split('\r\n');
 }
 
-test('exports items in requested order with health reasons and not-found rows', async () => {
+test('exports items in requested order with legacy health reasons and not-found rows', async () => {
   const queries = [];
   const pool = {
     async query(sql, params) {
@@ -76,16 +76,57 @@ test('exports items in requested order with health reasons and not-found rows', 
     const lines = await readCsv(response);
     assert.equal(lines.length, 4);
     assert.match(lines[0], /^"Barcode","Title","Author"/);
+    assert.match(lines[0], /"Price","Reason"$/);
     assert.match(lines[1], /^"A-1","'=HYPERLINK\(""x""\)","Author One"/);
-    assert.match(lines[1], /"12","","Dead; Old"$/);
+    assert.match(lines[1], /"12","","Health: Dead; Old"$/);
     assert.match(lines[2], /^"B-2","Second ""Book"", with comma","Author Two"/);
     assert.match(lines[2], /"2020-05-04"/);
-    assert.match(lines[2], /"DOA"$/);
+    assert.match(lines[2], /"Health: DOA"$/);
     assert.match(lines[3], /^"C-3","","",.*"Not found"/);
 
     assert.equal(queries.length, 1);
     assert.match(queries[0].sql, /item_barcode = ANY\(\$1::text\[\]\)/);
     assert.deepEqual(queries[0].params, [['A-1', 'B-2', 'C-3']]);
+  } finally {
+    server.close();
+  }
+});
+
+test('fills the Reason column from per-item reasons, then the shared reason', async () => {
+  const pool = {
+    async query(_sql, params) {
+      return { rows: params[0].map((barcode) => ({ item_barcode: barcode, item_status: 'CHECKEDIN' })) };
+    },
+  };
+  const server = await startExport(pool);
+
+  try {
+    const response = await post(server, {
+      barcodes: ['A-1', 'B-2', 'C-3'],
+      reasons: { 'A-1': 'Popular title #1 (12 months)', 'B-2': 42, 'Z-9': 'unused' },
+      reason: '  Weed: Grubby, 21 or more checkouts  ',
+      healthReasons: { 'C-3': ['doa'] },
+    });
+    assert.equal(response.status, 200);
+    const lines = await readCsv(response);
+    assert.match(lines[0], /"Reason"$/);
+    assert.match(lines[1], /^"A-1".*"Popular title #1 \(12 months\)"$/);
+    // A non-string per-item reason is ignored, so the shared reason applies.
+    assert.match(lines[2], /^"B-2".*"Weed: Grubby, 21 or more checkouts"$/);
+    assert.match(lines[3], /^"C-3".*"Weed: Grubby, 21 or more checkouts"$/);
+  } finally {
+    server.close();
+  }
+});
+
+test('leaves the Reason column empty when no reason is sent', async () => {
+  const pool = { async query() { return { rows: [{ item_barcode: 'A-1', item_status: 'CHECKEDIN' }] }; } };
+  const server = await startExport(pool);
+
+  try {
+    const lines = await readCsv(await post(server, { barcodes: ['A-1'] }));
+    assert.match(lines[0], /"Reason"$/);
+    assert.match(lines[1], /^"A-1".*,""$/);
   } finally {
     server.close();
   }
