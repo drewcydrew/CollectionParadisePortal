@@ -260,10 +260,14 @@ module.exports = function(pool, TABLES, cache) {
       const periodJoinSql = allTime
         ? ''
         : 'LEFT JOIN period_checkouts ON period_checkouts.item_barcode = filtered_items.item_barcode';
-      // All time ranks (and reports checkoutsInPeriod) by legacy total charges; timeframes use checkout events
+      // checkoutsInPeriod is always the monthly checkout events in the selected window (all months for all time)
       const periodCountSql = allTime
-        ? 'SUM(COALESCE(item_legacy_total_charges, 0))'
+        ? 'SUM(checkouts_historic)'
         : 'SUM(COALESCE(period_checkouts.checkouts, 0))';
+      // All time ranks by legacy total charges; a timeframe ranks by its checkout events
+      const rankSql = allTime
+        ? 'SUM(COALESCE(item_legacy_total_charges, 0))'
+        : periodCountSql;
       // Monthly history is limited to the selected months window (same filter as period_checkouts).
       const authorItemPrefix = needsSubjectJoin ? 'bd.' : `${TABLE}.`;
       const authorBarcodeField = `${authorItemPrefix}item_barcode`;
@@ -342,8 +346,8 @@ module.exports = function(pool, TABLES, cache) {
         FROM filtered_items ${periodJoinSql}
         WHERE NULLIF(BTRIM(author), '') IS NOT NULL
         GROUP BY author
-        HAVING ${periodCountSql} > 0
-        ORDER BY ${periodCountSql} DESC, LOWER(author) ASC, author ASC
+        HAVING ${rankSql} > 0
+        ORDER BY ${rankSql} DESC, LOWER(author) ASC, author ASC
         LIMIT 100
       `;
       const topAuthorsResult = await pool.query(topAuthorsQuery, baseParams);

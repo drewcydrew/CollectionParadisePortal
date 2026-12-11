@@ -134,6 +134,8 @@ test('chartdata-top-titles months=all ranks by legacy total charges with unbound
     assert.doesNotMatch(rankingQuery.sql, /INTERVAL '\d+ months?'/i);
     assert.match(rankingQuery.sql, /ORDER BY SUM\(COALESCE\(item_legacy_total_charges, 0\)\) DESC/i);
     assert.match(rankingQuery.sql, /HAVING SUM\(COALESCE\(item_legacy_total_charges, 0\)\) > 0/i);
+    // The checkout column stays on monthly checkout events, not legacy charges
+    assert.match(rankingQuery.sql, /SUM\(checkouts_historic\) AS checkouts_in_period/);
     assert.match(rankingQuery.sql, /trans_stat_desc = 'Charge Item Part B'/);
     assert.doesNotMatch(rankingQuery.sql, /Discharge Item/);
 
