@@ -4,7 +4,7 @@ const test = require('node:test');
 const express = require('express');
 const chartdataDetailedFactory = require('../routes/chartdata-detailed');
 
-test('chartdata-detailed returns up to 100 top titles grouped and ranked by lifetime checkouts', { concurrency: false }, async () => {
+test('chartdata-detailed returns up to 100 top titles grouped and ranked by legacy total charges', { concurrency: false }, async () => {
   const app = express();
   const queries = [];
   const mockPool = {
@@ -115,7 +115,9 @@ test('chartdata-detailed returns up to 100 top titles grouped and ranked by life
     assert.ok(rankingQuery);
     assert.match(rankingQuery.sql, /SELECT DISTINCT ON \(bd\.item_barcode\)/i);
     assert.match(rankingQuery.sql, /GROUP BY title/i);
-    assert.match(rankingQuery.sql, /ORDER BY SUM\(checkouts_historic\) DESC, LOWER\(title\) ASC, title ASC/i);
+    assert.match(rankingQuery.sql, /ORDER BY SUM\(COALESCE\(item_legacy_total_charges, 0\)\) DESC, LOWER\(title\) ASC, title ASC/i);
+    assert.match(rankingQuery.sql, /trans_stat_desc = 'Charge Item Part B'/);
+    assert.doesNotMatch(rankingQuery.sql, /Discharge Item/);
     assert.match(rankingQuery.sql, /NULLIF\(BTRIM\(title\), ''\) IS NOT NULL/i);
     assert.match(rankingQuery.sql, /bs\.subject ILIKE \$1/i);
     assert.match(rankingQuery.sql, /LOWER\(bd\.item_collection\) IN \(\$2\)/i);

@@ -100,6 +100,10 @@ test('chartdata-top-titles defaults to a 12 month window and ranks the top 100 t
     assert.match(rankingQuery.sql, /MODE\(\) WITHIN GROUP \(ORDER BY author\) FILTER \(WHERE NULLIF\(BTRIM\(author\), ''\) IS NOT NULL\) AS author/);
     assert.match(rankingQuery.sql, /INTERVAL '12 months'/i);
     assert.match(rankingQuery.sql, /ORDER BY SUM\(COALESCE\(period_checkouts\.checkouts, 0\)\) DESC/i);
+    assert.match(rankingQuery.sql, /trans_stat_desc = 'Charge Item Part B'/);
+    assert.doesNotMatch(rankingQuery.sql, /Discharge Item/);
+    const monthlyQuery = queries.find(({ sql }) => sql.includes('TO_CHAR(th.trans_stat_date'));
+    assert.match(monthlyQuery.sql, /th\.trans_stat_desc = 'Charge Item Part B'/);
   });
 });
 
@@ -119,7 +123,7 @@ test('chartdata-top-titles months=6 uses the window only to select titles, not t
   });
 });
 
-test('chartdata-top-titles months=all ranks by lifetime checkouts with unbounded monthly history', { concurrency: false }, async () => {
+test('chartdata-top-titles months=all ranks by legacy total charges with unbounded monthly history', { concurrency: false }, async () => {
   const queries = [];
   await withServer(createMockPool(queries), async (baseUrl) => {
     const res = await fetch(`${baseUrl}?months=all`);
@@ -128,7 +132,10 @@ test('chartdata-top-titles months=all ranks by lifetime checkouts with unbounded
 
     const rankingQuery = queries.find(({ sql }) => sql.includes('LIMIT 100'));
     assert.doesNotMatch(rankingQuery.sql, /INTERVAL '\d+ months?'/i);
-    assert.match(rankingQuery.sql, /ORDER BY SUM\(checkouts_historic\) DESC/i);
+    assert.match(rankingQuery.sql, /ORDER BY SUM\(COALESCE\(item_legacy_total_charges, 0\)\) DESC/i);
+    assert.match(rankingQuery.sql, /HAVING SUM\(COALESCE\(item_legacy_total_charges, 0\)\) > 0/i);
+    assert.match(rankingQuery.sql, /trans_stat_desc = 'Charge Item Part B'/);
+    assert.doesNotMatch(rankingQuery.sql, /Discharge Item/);
 
     const monthlyQuery = queries.find(({ sql }) => sql.includes('TO_CHAR(th.trans_stat_date'));
     assert.doesNotMatch(monthlyQuery.sql, /INTERVAL '\d+ (months?|years?)'/i);

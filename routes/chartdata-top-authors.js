@@ -7,8 +7,8 @@ module.exports = function(pool, TABLES, cache) {
   const BARCODE_TABLE = 'barcodesearch';
   const TH_TABLE = 'transaction_history';
 
-  // Pre-aggregated transaction_history subquery — counts non-discharge events per barcode
-  const thHistSubquery = `(SELECT item_barcode, COUNT(*) AS checkouts_historic FROM ${TH_TABLE} WHERE trans_stat_desc != 'Discharge Item' GROUP BY item_barcode)`;
+  // Pre-aggregated transaction_history subquery — counts checkouts (charges only, no renewals) per barcode
+  const thHistSubquery = `(SELECT item_barcode, COUNT(*) AS checkouts_historic FROM ${TH_TABLE} WHERE trans_stat_desc = 'Charge Item Part B' GROUP BY item_barcode)`;
 
   // GET /api/chartdata-top-authors
   router.get('/', async (req, res) => {
@@ -245,7 +245,8 @@ module.exports = function(pool, TABLES, cache) {
       const response = { charts: {} };
 
       const topAuthorsStart = Date.now();
-      const periodCondition = `th.trans_stat_desc != 'Discharge Item'
+      // Checkouts only: renewals and discharges are excluded
+      const periodCondition = `th.trans_stat_desc = 'Charge Item Part B'
             ${allTime ? '' : `AND th.trans_stat_date >= CURRENT_DATE - INTERVAL '${monthsWindow} months'`}
             AND th.trans_stat_date < CURRENT_DATE + INTERVAL '1 day'`;
       const periodCheckoutsCte = `
@@ -259,8 +260,9 @@ module.exports = function(pool, TABLES, cache) {
       const periodJoinSql = allTime
         ? ''
         : 'LEFT JOIN period_checkouts ON period_checkouts.item_barcode = filtered_items.item_barcode';
+      // All time ranks (and reports checkoutsInPeriod) by legacy total charges; timeframes use checkout events
       const periodCountSql = allTime
-        ? 'SUM(checkouts_historic)'
+        ? 'SUM(COALESCE(item_legacy_total_charges, 0))'
         : 'SUM(COALESCE(period_checkouts.checkouts, 0))';
       // Monthly history is limited to the selected months window (same filter as period_checkouts).
       const authorItemPrefix = needsSubjectJoin ? 'bd.' : `${TABLE}.`;

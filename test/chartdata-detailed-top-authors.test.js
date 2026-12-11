@@ -141,7 +141,9 @@ test('chartdata-detailed returns standing-order estimates from shared thresholds
 
     const rankingQuery = authorQueries.find(({ sql }) => sql.includes('LIMIT 100'));
     assert.ok(rankingQuery);
-    assert.match(rankingQuery.sql, /ORDER BY SUM\(checkouts_historic\) DESC, LOWER\(filtered_items\.author\) ASC, filtered_items\.author ASC/i);
+    assert.match(rankingQuery.sql, /ORDER BY SUM\(COALESCE\(item_legacy_total_charges, 0\)\) DESC, LOWER\(filtered_items\.author\) ASC, filtered_items\.author ASC/i);
+    assert.match(rankingQuery.sql, /trans_stat_desc = 'Charge Item Part B'/);
+    assert.doesNotMatch(rankingQuery.sql, /Discharge Item/);
     assert.match(rankingQuery.sql, /AS checkouts_in_window/);
     assert.match(rankingQuery.sql, /CURRENT_DATE - \(\$3::integer \* INTERVAL '1 year'\)/);
     assert.match(rankingQuery.sql, /DISTINCT ON \(bd\.catalog_author, bd\.item_barcode\)/i);

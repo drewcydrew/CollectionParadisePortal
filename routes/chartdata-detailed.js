@@ -33,6 +33,9 @@ module.exports = function(pool, TABLES, cache) {
 
   // Pre-aggregated transaction_history subquery — counts non-discharge events per barcode
   const thHistSubquery = `(SELECT item_barcode, COUNT(*) AS checkouts_historic FROM ${TH_TABLE} WHERE trans_stat_desc != 'Discharge Item' GROUP BY item_barcode)`;
+  // Top Titles / Top Authors count checkouts only (charges, no renewals)
+  const CHECKOUT_EVENT = 'Charge Item Part B';
+  const thChargesSubquery = `(SELECT item_barcode, COUNT(*) AS checkouts_historic FROM ${TH_TABLE} WHERE trans_stat_desc = '${CHECKOUT_EVENT}' GROUP BY item_barcode)`;
 
   // Station library code to full library name mapping for transaction location counts
   const STATION_TO_LIBRARY_MAP = {
@@ -664,6 +667,8 @@ module.exports = function(pool, TABLES, cache) {
       } else {
         fromClause = `FROM ${TABLE} LEFT JOIN ${thHistSubquery} th_hist ON ${TABLE}.item_barcode = th_hist.item_barcode`;
       }
+      // Same as fromClause, but th_hist counts checkouts only (used by Top Titles / Top Authors)
+      const topChartsFromClause = fromClause.replace(thHistSubquery, thChargesSubquery);
 
       // Status grouping expressions for SQL queries
       const p = needsSubjectJoin ? 'bd.' : '';
@@ -1116,7 +1121,7 @@ module.exports = function(pool, TABLES, cache) {
             ${authorItemPrefix}item_created_date AS item_created_date,
             ${latestItemDateSql(authorItemPrefix)} AS latest_item_date,
             COALESCE(th_hist.checkouts_historic, 0) AS checkouts_historic
-          ${fromClause}
+          ${topChartsFromClause}
           ${topAuthorConditions.length > 0 ? 'WHERE ' + topAuthorConditions.join(' AND ') : ''}
           ORDER BY ${authorItemIdentity}
         )
@@ -1140,7 +1145,7 @@ module.exports = function(pool, TABLES, cache) {
             COUNT(*) AS checkouts_in_window
           FROM filtered_items
           INNER JOIN ${TH_TABLE} th ON th.item_barcode = filtered_items.item_barcode
-          WHERE th.trans_stat_desc != 'Discharge Item'
+          WHERE th.trans_stat_desc = '${CHECKOUT_EVENT}'
             AND th.trans_stat_date >= CASE
               WHEN $${checkoutWindowParamIndex}::numeric > 10000 THEN '-infinity'::date
               ELSE CURRENT_DATE - ($${checkoutWindowParamIndex}::integer * INTERVAL '1 year')
@@ -1209,7 +1214,7 @@ module.exports = function(pool, TABLES, cache) {
           filtered_items.author,
           standing_order_author_stats.standing_order_held_items,
           standing_order_author_stats.standing_order_total_charges
-        ORDER BY SUM(checkouts_historic) DESC, LOWER(filtered_items.author) ASC, filtered_items.author ASC
+        ORDER BY SUM(COALESCE(item_legacy_total_charges, 0)) DESC, LOWER(filtered_items.author) ASC, filtered_items.author ASC
         LIMIT 1000
       `;
       const topAuthorsResult = await pool.query(topAuthorsQuery, topAuthorQueryParams);
@@ -1223,7 +1228,7 @@ module.exports = function(pool, TABLES, cache) {
             COUNT(*) AS count
           FROM filtered_items
           INNER JOIN ${TH_TABLE} th ON th.item_barcode = filtered_items.item_barcode
-          WHERE th.trans_stat_desc != 'Discharge Item'
+          WHERE th.trans_stat_desc = '${CHECKOUT_EVENT}'
             AND filtered_items.author = ANY($${topAuthorParams.length + 1})
           GROUP BY filtered_items.author, TO_CHAR(th.trans_stat_date, 'YYYY-MM')
           ORDER BY month ASC
@@ -1312,13 +1317,13 @@ module.exports = function(pool, TABLES, cache) {
       for (const { chartKey, recent } of TOP_TITLE_CHARTS) {
       if (requestedCharts.has(chartKey)) {
       const topTitlesStart = Date.now();
-      const recentCheckoutCondition = `th.trans_stat_desc != 'Discharge Item'
+      const recentCheckoutCondition = `th.trans_stat_desc = '${CHECKOUT_EVENT}'
             AND th.trans_stat_date >= CURRENT_DATE - INTERVAL '1 year'
             AND th.trans_stat_date < CURRENT_DATE + INTERVAL '1 day'`;
-      const recentSeriesCondition = `th.trans_stat_desc != 'Discharge Item'
+      const recentSeriesCondition = `th.trans_stat_desc = '${CHECKOUT_EVENT}'
             AND th.trans_stat_date >= CURRENT_DATE - INTERVAL '3 years'
             AND th.trans_stat_date < CURRENT_DATE + INTERVAL '1 day'`;
-      const titleCheckoutCondition = recent ? recentSeriesCondition : `th.trans_stat_desc != 'Discharge Item'`;
+      const titleCheckoutCondition = recent ? recentSeriesCondition : `th.trans_stat_desc = '${CHECKOUT_EVENT}'`;
       const recentCheckoutsCte = recent ? `
         , recent_checkouts_by_item AS (
           SELECT filtered_items.item_barcode, COUNT(*) AS checkouts_in_window
@@ -1327,7 +1332,8 @@ module.exports = function(pool, TABLES, cache) {
           WHERE ${recentCheckoutCondition}
           GROUP BY filtered_items.item_barcode
         )` : '';
-      const rankingSortSql = recent ? 'SUM(COALESCE(recent_checkouts_by_item.checkouts_in_window, 0))' : 'SUM(checkouts_historic)';
+      // Lifetime ranking uses legacy total charges; the recent chart ranks on checkout events in the last year
+      const rankingSortSql = recent ? 'SUM(COALESCE(recent_checkouts_by_item.checkouts_in_window, 0))' : 'SUM(COALESCE(item_legacy_total_charges, 0))';
       const rankingFromSql = recent
         ? 'FROM filtered_items LEFT JOIN recent_checkouts_by_item ON recent_checkouts_by_item.item_barcode = filtered_items.item_barcode'
         : 'FROM filtered_items';
@@ -1351,7 +1357,7 @@ module.exports = function(pool, TABLES, cache) {
             ${titleItemPrefix}item_created_date AS item_created_date,
             ${latestItemDateSql(titleItemPrefix)} AS latest_item_date,
             COALESCE(th_hist.checkouts_historic, 0) AS checkouts_historic
-          ${fromClause}
+          ${topChartsFromClause}
           ${activeConditions.length > 0 ? 'WHERE ' + activeConditions.join(' AND ') : ''}
           ORDER BY ${titleBarcodeField}
         )
