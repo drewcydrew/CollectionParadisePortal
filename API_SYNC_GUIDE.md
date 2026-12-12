@@ -402,7 +402,7 @@ const toUpload = localBarcodes.filter(
 
 **Validations:**
 
-- ✅ Max batch size: 2000 items
+- ✅ Max batch size: 5000 items (`/api/cropdata`; `/api/crop-sync` accepts up to 20000 books per request)
 - ✅ Clock skew detection: Rejects timestamps >5 minutes in future
 - ✅ Old data warning: Flags timestamps >7 days old
 - ✅ Strategic merge: Skips items where server has newer `last_edited`
@@ -687,15 +687,15 @@ If client timestamps are >5 minutes in the future:
 
 ### Batch Size Exceeded
 
-If request contains >2000 items:
+If request contains >5000 items:
 
 **Response: 400 Bad Request**
 
 ```json
 {
   "success": false,
-  "error": "Batch size exceeds maximum of 2000 records. Current: 5000",
-  "max_batch_size": 2000
+  "error": "Batch size exceeds maximum of 5000 records. Current: 6000",
+  "max_batch_size": 5000
 }
 ```
 

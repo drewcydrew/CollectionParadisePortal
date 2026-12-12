@@ -70,6 +70,10 @@ function resolveLibraryTokens(libraryValues) {
   return Array.from(exactTokens);
 }
 
+// Most rows returned per query. Matches the app's crop size limit
+// (App/src/constants/cropLimits.ts) so a Cultivate preview can cover a full crop.
+const RESULTS_LITE_MAX_ROWS = 10000;
+
 module.exports = function(pool, TABLES, cache) {
   const router = express.Router();
 
@@ -372,7 +376,7 @@ module.exports = function(pool, TABLES, cache) {
         ${fromClause}
         ${conditions.length > 0 ? 'WHERE ' + conditions.join(' AND ') : ''}
         ORDER BY ${needsSubjectJoin ? 'bd.' : ''}item_barcode
-        LIMIT 5000
+        LIMIT ${RESULTS_LITE_MAX_ROWS}
       `;
 
       const result = await pool.query(query, params);
@@ -383,8 +387,8 @@ module.exports = function(pool, TABLES, cache) {
       // }));
       res.status(200).json({
         totalItems: result.rows.length,
-        isLimited: result.rows.length === 5000,
-        limitMessage: result.rows.length === 5000 ? 'Results limited to 5000 items. Use more specific filters to see all matching items.' : null,
+        isLimited: result.rows.length === RESULTS_LITE_MAX_ROWS,
+        limitMessage: result.rows.length === RESULTS_LITE_MAX_ROWS ? `Results limited to ${RESULTS_LITE_MAX_ROWS} items. Use more specific filters to see all matching items.` : null,
         items: result.rows
       });
     } catch (err) {

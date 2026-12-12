@@ -464,8 +464,8 @@ if (result.conflicts > 0) {
 ```json
 {
   "success": false,
-  "error": "Batch size exceeds maximum of 2000 records. Current: 3500",
-  "max_batch_size": 2000
+  "error": "Batch size exceeds maximum of 5000 records. Current: 6000",
+  "max_batch_size": 5000
 }
 ```
 

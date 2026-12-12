@@ -314,13 +314,18 @@ module.exports = function(pool, TABLES, cache) {
       }
 
       // ── Transaction ───────────────────────────────────────────────────────
-      await pool.query('BEGIN');
+      // Run the whole transaction on ONE pooled connection. Issuing BEGIN /
+      // COMMIT through pool.query() can put each statement on a different
+      // connection, so the writes were not actually atomic and ROLLBACK could
+      // not undo them.
+      const client = await pool.connect();
 
       try {
+        await client.query('BEGIN');
         // ── 1. Garden (optional) ────────────────────────────────────────────
         let gardenOpResult = null;
         if (garden) {
-          const existingGarden = await pool.query(
+          const existingGarden = await client.query(
             'SELECT garden_id, name, created_date FROM gardens WHERE garden_id = $1',
             [garden.garden_id]
           );
@@ -334,7 +339,7 @@ module.exports = function(pool, TABLES, cache) {
           const gardenEditedDate = garden.edited_date ? new Date(garden.edited_date) : new Date();
           const gardenDeleted = garden.deleted === true || garden.deleted === 'true' || false;
 
-          const gardenUpsertResult = await pool.query(
+          const gardenUpsertResult = await client.query(
             `INSERT INTO gardens (garden_id, name, created_date, edited_date, deleted)
              VALUES ($1, $2, $3, $4, $5)
              ON CONFLICT (garden_id)
@@ -352,7 +357,7 @@ module.exports = function(pool, TABLES, cache) {
         }
 
         // ── 2. Crop metadata ────────────────────────────────────────────────
-        const existingCrop = await pool.query('SELECT * FROM crops WHERE crop_id = $1', [crop_id]);
+        const existingCrop = await client.query('SELECT * FROM crops WHERE crop_id = $1', [crop_id]);
         const isCropUpdate = existingCrop.rowCount > 0;
         const ec = isCropUpdate ? existingCrop.rows[0] : null;
 
@@ -375,7 +380,7 @@ module.exports = function(pool, TABLES, cache) {
           : ec ? ec.created_date : new Date();
         const cropEditedDate = crop.edited_date ? new Date(crop.edited_date) : null;
 
-        const cropUpsertResult = await pool.query(
+        const cropUpsertResult = await client.query(
           `INSERT INTO crops (crop_id, name, type, image_url, notes, notifytarget,           tileconfig, created_date, edited_date, deleted, garden_id, created_by, cultivation)
                      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb)
            ON CONFLICT (crop_id)
@@ -405,7 +410,7 @@ module.exports = function(pool, TABLES, cache) {
           const itemBarcodes = books.map(b => b.item_barcode);
 
           // Strategic merge: fetch existing last_edited for all submitted barcodes
-          const existingItemsResult = await pool.query(
+          const existingItemsResult = await client.query(
             `SELECT item_barcode, last_edited FROM cropdata WHERE crop_id = $1 AND item_barcode = ANY($2)`,
             [crop_id, itemBarcodes]
           );
@@ -492,7 +497,7 @@ module.exports = function(pool, TABLES, cache) {
                 paramIndex += 30;
               }
 
-              const booksUpsertResult = await pool.query(
+              const booksUpsertResult = await client.query(
                 `INSERT INTO cropdata (
                    crop_id, author, title, isbn, cover_url, notes, status,
                    item_library_code, item_barcode, item_call_number,
@@ -547,7 +552,7 @@ module.exports = function(pool, TABLES, cache) {
                   .map(b => ({ crop_id, item_barcode: b.item_barcode, value: b.healthReasons.value }))
               );
               if (healthReasonsUpdate) {
-                await pool.query(healthReasonsUpdate.text, healthReasonsUpdate.params);
+                await client.query(healthReasonsUpdate.text, healthReasonsUpdate.params);
               }
 
               // Same last_edited rule as health_reasons; omitted or null leaves the stored value untouched.
@@ -557,7 +562,7 @@ module.exports = function(pool, TABLES, cache) {
                   .map(b => ({ crop_id, item_barcode: b.item_barcode, value: b.titlePresence.value }))
               );
               if (titlePresenceUpdate) {
-                await pool.query(titlePresenceUpdate.text, titlePresenceUpdate.params);
+                await client.query(titlePresenceUpdate.text, titlePresenceUpdate.params);
               }
 
               // Same last_edited rule as title_presence; omitted or null leaves the stored value untouched.
@@ -567,7 +572,7 @@ module.exports = function(pool, TABLES, cache) {
                   .map(b => ({ crop_id, item_barcode: b.item_barcode, value: b.titleCheckoutHistory.value }))
               );
               if (titleCheckoutHistoryUpdate) {
-                await pool.query(titleCheckoutHistoryUpdate.text, titleCheckoutHistoryUpdate.params);
+                await client.query(titleCheckoutHistoryUpdate.text, titleCheckoutHistoryUpdate.params);
               }
 
               // Same last_edited rule as title_checkout_history; omitted or null leaves the stored value untouched.
@@ -577,7 +582,7 @@ module.exports = function(pool, TABLES, cache) {
                   .map(b => ({ crop_id, item_barcode: b.item_barcode, value: b.publicData.value }))
               );
               if (publicDataUpdate) {
-                await pool.query(publicDataUpdate.text, publicDataUpdate.params);
+                await client.query(publicDataUpdate.text, publicDataUpdate.params);
               }
             }
 
@@ -588,18 +593,18 @@ module.exports = function(pool, TABLES, cache) {
           // Books that lost the last_edited check only fill an empty stored title_checkout_history.
           for (const fillChunk of chunkArray(booksToFill, BOOK_UPSERT_CHUNK_SIZE)) {
             const fillUpdate = buildTitleCheckoutHistoryFillUpdate(fillChunk);
-            if (fillUpdate) await pool.query(fillUpdate.text, fillUpdate.params);
+            if (fillUpdate) await client.query(fillUpdate.text, fillUpdate.params);
           }
 
           // Books that lost the last_edited check only fill an empty stored public_data.
           for (const fillChunk of chunkArray(booksToFillPublicData, BOOK_UPSERT_CHUNK_SIZE)) {
             const fillUpdate = buildPublicDataFillUpdate(fillChunk);
-            if (fillUpdate) await pool.query(fillUpdate.text, fillUpdate.params);
+            if (fillUpdate) await client.query(fillUpdate.text, fillUpdate.params);
           }
 
           // full mode: soft-delete books that exist in the DB but were not in this payload
           if (effectiveSyncMode === 'full') {
-            const orphanResult = await pool.query(
+            const orphanResult = await client.query(
               `UPDATE cropdata
                SET deleted = true, last_edited = CURRENT_TIMESTAMP
                WHERE crop_id = $1
@@ -611,7 +616,7 @@ module.exports = function(pool, TABLES, cache) {
           }
         }
 
-        await pool.query('COMMIT');
+        await client.query('COMMIT');
 
         res.json({
           success: true,
@@ -631,8 +636,12 @@ module.exports = function(pool, TABLES, cache) {
         });
 
       } catch (txError) {
-        await pool.query('ROLLBACK');
+        await client.query('ROLLBACK').catch((rollbackError) =>
+          console.error('crop-sync ROLLBACK failed:', rollbackError)
+        );
         throw txError;
+      } finally {
+        client.release();
       }
 
     } catch (error) {
