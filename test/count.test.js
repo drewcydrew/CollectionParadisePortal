@@ -318,3 +318,38 @@ test('allstatistics excludes unavailable items and applies presence exclusions',
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('count groupBy=itemType returns per-type counts and ignores the item type filter', { concurrency: false }, async () => {
+  const app = express();
+  const queries = [];
+  const mockPool = {
+    query: async (sql, params) => {
+      queries.push({ sql, params });
+      if (sql.includes('GROUP BY')) {
+        return { rows: [{ item_type: 'BOOK', item_count: '16' }, { item_type: 'BOOK-FLT', item_count: '857' }] };
+      }
+      return { rows: [] };
+    }
+  };
+  app.use('/api/count', countFactory(mockPool, { SEARCHTABLE: 'bookdatadev' }, { get: () => null, set: () => {} }));
+  const server = http.createServer(app);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const port = server.address().port;
+    const res = await fetch(
+      `http://127.0.0.1:${port}/api/count?groupBy=itemType&itemType=BOOK-FLT&excludedLibraries=SUNBURY&bisac=FIC`
+    );
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(await res.json(), { total: 873, itemTypes: [['BOOK', 16], ['BOOK-FLT', 857]] });
+
+    const { sql, params } = queries.at(-1);
+    assert.match(sql, /GROUP BY item_type/);
+    assert.match(sql, /active_exclusion_list/);
+    assert.match(sql, /AVAIL_SOON/);
+    assert.doesNotMatch(sql, /LOWER\(item_type\) = /);
+    assert.ok(!params.includes('BOOK-FLT'));
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});

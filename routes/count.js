@@ -94,7 +94,11 @@ module.exports = function(pool, TABLES, cache) {
 
       const hasCollectionGroupFilter = Boolean(collectionGroup);
 
-      const itemTypeValues = [...new Set(
+      // groupBy=itemType returns a per-item-type breakdown under the same filters,
+      // ignoring any item type selection so every type's count stays visible.
+      const groupByItemType = req.query.groupBy === 'itemType';
+
+      const itemTypeValues = groupByItemType ? [] : [...new Set(
         [
           ...(itemTypeParam ? String(itemTypeParam).split(',') : []),
           ...(itemTypesParam ? String(itemTypesParam).split(',') : [])
@@ -470,6 +474,23 @@ module.exports = function(pool, TABLES, cache) {
       const LOST_COND      = `${p}item_status IN ('LOST-ASSUM', 'LOST-CLAIM')`;
       const AVAILABLE_COND = `COALESCE(${p}item_status, '') NOT IN ('ON-LOAN', 'HOLDS', 'INTRANSIT', 'INSTRANSIT', 'AVAIL_SOON', 'MISSING', 'LOST-ASSUM', 'LOST-CLAIM')`;
       const barcodeRef = `${p}item_barcode`;
+
+      if (groupByItemType) {
+        const typeRef = `${p}item_type`;
+        const groupQuery = `
+          SELECT ${typeRef} AS item_type, COUNT(DISTINCT ${barcodeRef}) AS item_count
+          ${fromClause}
+          ${whereClause ? `${whereClause} AND ${typeRef} IS NOT NULL AND TRIM(${typeRef}) <> ''` : `WHERE ${typeRef} IS NOT NULL AND TRIM(${typeRef}) <> ''`}
+          GROUP BY ${typeRef}
+          ORDER BY ${typeRef}
+        `;
+        const groupResult = await pool.query(groupQuery, params);
+        const itemTypes = groupResult.rows.map(row => [String(row.item_type).trim(), parseInt(row.item_count, 10) || 0]);
+        return res.status(200).json({
+          total: itemTypes.reduce((sum, [, count]) => sum + count, 0),
+          itemTypes,
+        });
+      }
 
       const statsQuery = `
         SELECT
