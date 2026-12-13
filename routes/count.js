@@ -1,6 +1,12 @@
 const express = require('express');
 const { resolveCollectionGroupNames } = require('./collection-group-resolver');
 
+// Status filter value -> database item_status. Anything else counts as 'available'.
+const STATUS_MAP = {
+  'missing': 'MISSING', 'lost': 'LOST-ASSUM', 'claimed': 'LOST-CLAIM',
+  'intransit': 'INTRANSIT', 'on-loan': 'ON-LOAN', 'holds': 'HOLDS'
+};
+
 const STATION_TO_LIBRARY_MAP = {
   'craigibu': 'Craigieburn Library',
   'craigiburn': 'Craigieburn Library',
@@ -98,6 +104,9 @@ module.exports = function(pool, TABLES, cache) {
       // ignoring any item type selection so every type's count stays visible.
       const groupByItemType = req.query.groupBy === 'itemType';
 
+      // groupBy=status does the same for each status the status filter accepts.
+      const groupByStatus = req.query.groupBy === 'status';
+
       const itemTypeValues = groupByItemType ? [] : [...new Set(
         [
           ...(itemTypeParam ? String(itemTypeParam).split(',') : []),
@@ -150,7 +159,7 @@ module.exports = function(pool, TABLES, cache) {
         ? deiParam.split(',').map(v => v.trim()).filter(Boolean)
         : [];
       const hasDeiFilter = deiValues.length > 0;
-      const hasStatusFilter = statusParam && statusParam.trim().length > 0;
+      const hasStatusFilter = !groupByStatus && statusParam && statusParam.trim().length > 0;
       const hasAnyFilter = hasMinChargesFilter || hasMaxChargesFilter || hasInactivityFilter || hasMaxInactivityFilter || hasCreatedYearsFilter || hasMaxCreatedYearsFilter || hasCreatedMonthsFilter || hasMaxCreatedMonthsFilter || hasDoaFilter || hasAuthorFilter || hasTitleFilter || hasSubjectFilter || hasItemTypeFilter || hasBisacFilter || hasGeographyFilter || hasDeiFilter || hasStatusFilter || hasCollectionGroupFilter || hasExcludedLibrariesFilter || hasExcludedPreviousLibrariesFilter;
       
       const needsSubjectJoin = hasSubjectFilter;
@@ -161,10 +170,7 @@ module.exports = function(pool, TABLES, cache) {
 
       if (hasStatusFilter) {
         const statuses = statusParam.split(',').map(s => s.trim().toLowerCase());
-        const statusMap = {
-          'missing': 'MISSING', 'lost': 'LOST-ASSUM', 'claimed': 'LOST-CLAIM',
-          'intransit': 'INTRANSIT', 'on-loan': 'ON-LOAN', 'holds': 'HOLDS'
-        };
+        const statusMap = STATUS_MAP;
         const validStatuses = [...Object.keys(statusMap), 'available'];
         const invalidStatuses = statuses.filter(s => !validStatuses.includes(s));
 
@@ -489,6 +495,28 @@ module.exports = function(pool, TABLES, cache) {
         return res.status(200).json({
           total: itemTypes.reduce((sum, [, count]) => sum + count, 0),
           itemTypes,
+        });
+      }
+
+      if (groupByStatus) {
+        // Same rules as the status filter above, so each count is what choosing that
+        // status returns: items with no status match none of them.
+        const statusRef = `${p}item_status`;
+        const statusCases = Object.entries(STATUS_MAP)
+          .map(([value, dbStatus]) => `WHEN '${dbStatus}' THEN '${value}'`)
+          .join(' ');
+        const statusQuery = `
+          SELECT CASE ${statusRef} ${statusCases} ELSE 'available' END AS status, COUNT(DISTINCT ${barcodeRef}) AS item_count
+          ${fromClause}
+          ${whereClause} AND ${statusRef} IS NOT NULL
+          GROUP BY 1
+        `;
+        const statusResult = await pool.query(statusQuery, params);
+        const countsByStatus = new Map(statusResult.rows.map(row => [row.status, parseInt(row.item_count, 10) || 0]));
+        const statuses = ['available', ...Object.keys(STATUS_MAP)].map(value => [value, countsByStatus.get(value) || 0]);
+        return res.status(200).json({
+          total: statuses.reduce((sum, [, count]) => sum + count, 0),
+          statuses,
         });
       }
 
