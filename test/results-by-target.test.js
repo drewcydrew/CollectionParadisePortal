@@ -161,6 +161,39 @@ test('results-by-target includes lost-assumed items by default but honors explic
   }
 });
 
+test('results-by-target applies bisac and dei filters and rejects repeated values', async () => {
+  const queries = [];
+  const server = await startResultsByTarget({
+    async query(sql, params) {
+      queries.push({ sql, params });
+      return { rows: [] };
+    }
+  });
+
+  try {
+    const base = `http://127.0.0.1:${server.address().port}/api/results-by-target`;
+    let response = await fetch(`${base}?${new URLSearchParams({
+      metricType: 'Dead',
+      libraryCode: 'LIB1',
+      bisac: 'FAMILY & RELATIONSHIPS',
+      dei: 'A,B'
+    })}`);
+    assert.equal(response.status, 200);
+    const { sql, params } = queries.at(-1);
+    assert.match(sql, /bd\.bisac ILIKE \$2\b/);
+    assert.match(sql, /db_filter\.dei_category IN \(\$3, \$4\)/);
+    assert.deepEqual(params.slice(0, 4), [['lib1'], '%FAMILY & RELATIONSHIPS%', 'A', 'B']);
+
+    const queryCount = queries.length;
+    response = await fetch(`${base}?metricType=Dead&dei=A&dei=B`);
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: 'bisac and dei must be comma-separated strings' });
+    assert.equal(queries.length, queryCount);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 test('results-by-target rejects an unsupported metric before querying collections', async () => {
   let queryCount = 0;
   const server = await startResultsByTarget({

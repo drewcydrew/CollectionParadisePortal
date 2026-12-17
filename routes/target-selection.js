@@ -4,6 +4,7 @@ const {
   buildHealthyItemsCtes,
   buildStatusFilter
 } = require('./healthy-items-query');
+const { buildCategoryFilters } = require('./item-category-filters');
 
 const METRIC_TYPE_ORDER = ['doa', 'dead', 'grubby', 'age'];
 const VALID_METRIC_TYPES = METRIC_TYPE_ORDER.map((key) =>
@@ -41,7 +42,7 @@ function parseMetricTypes(value) {
 }
 
 async function prepareTargetSelection(pool, tableName, query, { includeStatisticsFields = false } = {}) {
-  const { metricType, libraryCode, collectionCode, collectionGroup, status: statusParam } = query;
+  const { metricType, libraryCode, collectionCode, collectionGroup, status: statusParam, bisac, dei } = query;
   const selectedMetrics = parseMetricTypes(metricType);
   if (!selectedMetrics) {
     return { error: {
@@ -83,6 +84,9 @@ async function prepareTargetSelection(pool, tableName, query, { includeStatistic
     whereConditions.push(`LOWER(bd.item_collection) = ANY($${params.length + 1}::text[])`);
     params.push(normalizedCollectionCodes);
   }
+  const categoryFilters = buildCategoryFilters({ bisac, dei }, params);
+  if (categoryFilters.error) return { error: categoryFilters.error };
+  whereConditions.push(...categoryFilters.conditions);
   const metricParamRefs = {};
   HEALTHY_ITEM_METRICS.forEach((item) => {
     metricParamRefs[item.key] = `$${params.length + 1}`;

@@ -40,6 +40,17 @@ The successful response is:
 
 With no `status` filter, the `healthyitems` chart and `/api/results-by-target` include `LOST-ASSUM` items, but exclude `MISSING`, `LOST-CLAIM`, `AVAIL_SOON`, and null statuses. Other chart types still exclude `LOST-ASSUM` by default. Explicit status filters are unchanged: for example, `status=lost` selects `LOST-ASSUM`, while `status=available` excludes it. Barcode results retain the existing 5,000-result limit and exclusive reason classification.
 
+## BISAC and DEI filters
+
+`/api/targets-charts` (every `chartType`), `/api/results-by-target` and `/api/statistics-by-target` accept optional `bisac` and `dei` parameters. Matching works as on the Cultivate routes (`resultsaggregated`, `allstatistics`):
+
+- `bisac`: one value is a case-insensitive partial match on `bisac`. Several comma-separated values must match exactly.
+- `dei`: an item matches when `dei_books` has a row for its barcode. One value is a case-insensitive partial match on `dei_category`. Several values must match exactly.
+- When both are given, an item must match both.
+- A repeated parameter (for example `bisac=A&bisac=B`) returns `400`. Send one comma-separated value instead.
+
+Target crops store `bisac` and `dei` in `cultivation.targetQuery`, so refreshing a crop applies the same filters again.
+
 ## Inclusive healthy-items summary
 
 For `GET /api/targets-charts?chartType=healthyitems`, each collection's `doaItems`, `deadItems`, `grubbyItems`, `ageItems`, and nested `matchingItems` count every barcode matching that metric. A barcode can contribute to multiple metrics. `invalidItems` counts each unhealthy barcode once, so it can be less than the sum of those metric counts.
@@ -90,7 +101,7 @@ The Express `/api/allstatistics`, `/api/results-lite`, and `/api/count` routes e
 
 `GET /api/statistics-by-target?metricType=DOA,Grubby&libraryCode=Branch%20Library&collectionGroup=Adult` returns the allstatistics count, min/max fields, six distributions, and criteria for the selected health reasons. It does not require authentication. Its criteria also identify `metricType` and, when supplied, `collectionGroup`.
 
-- `metricType` is required and accepts case-insensitive, comma-separated `DOA`, `Dead`, `Grubby`, and `Age`. Reasons are exclusive in that order. The optional `libraryCode`, `collectionCode`, `collectionGroup`, and `status` filters behave as in `/api/results-by-target`; other query parameters return `400`.
+- `metricType` is required and accepts case-insensitive, comma-separated `DOA`, `Dead`, `Grubby`, and `Age`. Reasons are exclusive in that order. The optional `libraryCode`, `collectionCode`, `collectionGroup`, `status`, `bisac`, and `dei` filters behave as in `/api/results-by-target`; other query parameters return `400`.
 - As in `/api/results-by-target`, collection codes and resolved group members are combined. If a group resolves to no collections and no `collectionCode` is supplied, no collection restriction is applied.
 - Selection uses the same thresholds and status defaults as `/api/results-by-target`, and does not apply allstatistics' creation-date cutoff. `AVAIL_SOON` and null statuses are excluded, and `LOST-ASSUM` is included by default.
 - Statistics count all matching distinct non-null barcodes, not just the first 5,000 returned by `/api/results-by-target`. For duplicate barcodes, the endpoint uses one matching record, ordered by library, collection, creation date, last activity, then charges (nulls last).

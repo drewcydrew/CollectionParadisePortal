@@ -5,6 +5,7 @@ const {
   buildMonthsMatchCondition,
   buildStatusFilter
 } = require('./healthy-items-query');
+const { buildCategoryFilters } = require('./item-category-filters');
 
 module.exports = function(pool, TABLES, cache) {
   const router = express.Router();
@@ -157,7 +158,7 @@ module.exports = function(pool, TABLES, cache) {
     }
 
     try {
-      const { chartType, libraryCode, collectionCode, status: statusParam } = req.query;
+      const { chartType, libraryCode, collectionCode, status: statusParam, bisac, dei } = req.query;
       const rawChartType = typeof chartType === 'string' ? chartType.trim().toLowerCase() : '';
 
       if (!rawChartType) {
@@ -219,6 +220,12 @@ module.exports = function(pool, TABLES, cache) {
           params.push(...codes);
         }
       }
+
+      const categoryFilters = buildCategoryFilters({ bisac, dei }, params);
+      if (categoryFilters.error) {
+        return res.status(400).json(categoryFilters.error);
+      }
+      whereConditions.push(...categoryFilters.conditions);
 
       whereConditions.push(statusFilter.clause);
       whereConditions.push('NOT EXISTS (SELECT 1 FROM active_exclusion_list ex WHERE ex.barcode = bd.item_barcode)');

@@ -3,7 +3,7 @@ const { prepareTargetSelection } = require('./target-selection');
 const { buildInvalidReasonExpression } = require('./healthy-items-query');
 
 const SUPPORTED_PARAMETERS = new Set([
-  'metricType', 'libraryCode', 'collectionCode', 'collectionGroup', 'status'
+  'metricType', 'libraryCode', 'collectionCode', 'collectionGroup', 'status', 'bisac', 'dei'
 ]);
 
 function distribution(rows, kind, { nullAsZero = false, nonNegative = false } = {}) {
@@ -120,9 +120,9 @@ module.exports = function(pool, TABLES) {
           metricType: selectedMetrics.map((metric) => metric.type).join(','),
           collectionGroup: req.query.collectionGroup,
           itemType: null,
-          bisac: null,
+          bisac: req.query.bisac ?? null,
           geography: null,
-          dei: null,
+          dei: req.query.dei ?? null,
           status: req.query.status,
           excludedLibraries: null,
           excludedPreviousLibraries: null,

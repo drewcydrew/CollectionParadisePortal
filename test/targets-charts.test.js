@@ -265,6 +265,61 @@ test('collection filters use case-insensitive exact matches for single and multi
   }
 });
 
+test('bisac and dei filters narrow every chart type before the metric params', async () => {
+  const queries = [];
+  const server = await startMetricServer({
+    async query(sql, params = []) {
+      queries.push({ sql, params });
+      return { rows: [] };
+    }
+  });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}/api/targets-charts`;
+
+    // One BISAC value: partial match, placed before the healthyitems metric names.
+    let response = await fetch(`${base}?${new URLSearchParams({ chartType: 'healthyitems', bisac: 'FAMILY' })}`);
+    assert.equal(response.status, 200);
+    let { sql, params } = queries.at(-1);
+    assert.match(sql, /bd\.bisac ILIKE \$1\b/);
+    assert.doesNotMatch(sql, /dei_books/);
+    assert.equal(params[0], '%FAMILY%');
+    assert.ok(params.length > 1, 'metric params follow the category filter');
+    assert.ok(params.slice(1).every((value) => typeof value === 'string' && !value.startsWith('%')));
+
+    // Several BISAC values and one DEI value, together with a library filter.
+    response = await fetch(`${base}?${new URLSearchParams({
+      chartType: 'dead',
+      libraryCode: 'Branch Library',
+      bisac: 'FAMILY & RELATIONSHIPS, FICTION',
+      dei: 'Culturally And Linguistically Diverse'
+    })}`);
+    assert.equal(response.status, 200);
+    ({ sql, params } = queries.at(-1));
+    assert.match(sql, /bd\.bisac IN \(\$2, \$3\)/);
+    assert.match(sql, /EXISTS \(SELECT 1 FROM dei_books db_filter WHERE db_filter\.barcode = bd\.item_barcode AND db_filter\.dei_category ILIKE \$4\)/);
+    assert.deepEqual(params.slice(0, 4), [
+      'Branch Library', 'FAMILY & RELATIONSHIPS', 'FICTION', '%Culturally And Linguistically Diverse%'
+    ]);
+    assert.equal(params[4], 'Dead');
+    assert.match(sql, /LOWER\(ct\.metric\) = LOWER\(\$5\)/);
+
+    // Several DEI values use exact matches.
+    response = await fetch(`${base}?${new URLSearchParams({ chartType: 'grubby', dei: 'A,B' })}`);
+    assert.equal(response.status, 200);
+    ({ sql, params } = queries.at(-1));
+    assert.match(sql, /db_filter\.dei_category IN \(\$1, \$2\)/);
+    assert.deepEqual(params.slice(0, 2), ['A', 'B']);
+
+    // A repeated parameter is not a comma-separated string.
+    const queryCount = queries.length;
+    response = await fetch(`${base}?chartType=dead&bisac=A&bisac=B`);
+    assert.equal(response.status, 400);
+    assert.equal(queries.length, queryCount);
+  } finally {
+    await closeServer(server);
+  }
+});
+
 test('targets queries exclude barcodes present in exclusion_list in every query', async () => {
   const queries = [];
   const server = await startMetricServer({
