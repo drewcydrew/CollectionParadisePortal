@@ -87,7 +87,7 @@ module.exports = function(pool, TABLES, cache) {
   function findOverlongCropdataFields(book, cropId) {
     const columnLimits = {
       //author: 255,
-      title: 255,
+      title: Number.POSITIVE_INFINITY,
       isbn: 255,
       cover_url: Number.POSITIVE_INFINITY,
       notes: Number.POSITIVE_INFINITY,
@@ -99,7 +99,7 @@ module.exports = function(pool, TABLES, cache) {
       item_type: 50,
       item_status: 50,
       //catalog_author: 255,
-      catalog_title: 255,
+      catalog_title: Number.POSITIVE_INFINITY,
       item_category1: 50,
       item_category2: 50,
       item_category3: 250,
