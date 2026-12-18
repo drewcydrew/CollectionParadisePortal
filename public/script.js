@@ -58,46 +58,6 @@ function capitalizeHeader(header) {
     .join('_');
 }
 
-function canonicalLibraryCsvHeader(columnName) {
-  const mapping = {
-    item_library_code: 'Item_Library_Code',
-    item_barcode: 'Item_Barcode',
-    item_call_number: 'Item_Call_Number',
-    item_collection: 'Item_Collection',
-    item_type: 'Item_Type',
-    item_status: 'Item_Status',
-    catalog_title: 'Catalog_Title',
-    catalog_author: 'Catalog_Author',
-    item_category1: 'Item_Category1',
-    item_category2: 'Item_Category2',
-    item_category3: 'Item_Category3',
-    item_category4: 'Item_Category4',
-    item_category5: 'Item_Category5',
-    item_created_date: 'Item_Created_Date',
-    item_last_activity_date: 'Item_Last_Activity_Date',
-    item_legacy_total_charges: 'Item_Legacy_Total_Charges',
-    item_price: 'Item_Price',
-    time_frame: 'Time_Frame',
-    average_annual_turnover: 'Average_Annual_Turnover',
-    bisac: 'Bisac',
-    geography: 'Geography',
-    library_quantity: 'Library_Quantity',
-    bib_marc_isbn: 'Bib_Marc_Isbn',
-    catalog_flex_id: 'Catalog_Flex_Id',
-    subject: 'Subject',
-    trans_stat_desc: 'Trans_Stat_Desc',
-    trans_stat_date: 'Trans_Stat_Date',
-    trans_stat_station_library: 'Trans_Stat_Station_Library'
-  };
-
-  if (!columnName) {
-    return columnName;
-  }
-
-  const normalized = String(columnName).trim();
-  return mapping[normalized] || capitalizeHeader(normalized);
-}
-
 let propagationTitlesEnabled = false;
 
 async function initializePropagationTitlesNavigation() {
@@ -120,37 +80,6 @@ async function initializePropagationTitlesNavigation() {
     button.hidden = true;
     console.error('Could not load Propagation Titles availability:', error);
   }
-}
-
-function normalizeCsvDownloadDate(value) {
-  if (value === null || value === undefined || value === '') {
-    return '';
-  }
-
-  const raw = String(value).trim();
-  if (!raw) {
-    return '';
-  }
-
-  const date = new Date(raw);
-  if (Number.isNaN(date.getTime())) {
-    return raw;
-  }
-
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const year = date.getFullYear();
-  return `${day}/${month}/${year}`;
-}
-
-function normalizeCsvDownloadValue(columnName, value) {
-  const key = String(columnName || '').trim().toLowerCase();
-  if (key.includes('date') && value !== null && value !== undefined && value !== '') {
-    return normalizeCsvDownloadDate(value);
-  }
-
-  const raw = value === null || value === undefined ? '' : String(value).trim();
-  return raw;
 }
 
 // Wait for DOM to be fully loaded
@@ -2909,31 +2838,6 @@ function downloadLibraryDataAsCSV() {
   }
 }
 
-function createCsvDownloadBlob(rows, columns = null) {
-  if (!Array.isArray(rows) || rows.length === 0) {
-    const fallbackColumns = columns && columns.length ? columns : ['item_barcode'];
-    return new Blob([`${fallbackColumns.join(',')}\n`], { type: 'text/csv;charset=utf-8;' });
-  }
-
-  const resolvedColumns = columns && columns.length
-    ? columns.filter((key) => key && Object.prototype.hasOwnProperty.call(rows[0], key))
-    : Array.from(new Set(rows.flatMap((row) => Object.keys(row))));
-
-  const escapeValue = (value) => {
-    const raw = value === null || value === undefined ? '' : String(value).trim();
-    const escaped = raw.replace(/"/g, '""');
-    return /[",\n]/.test(escaped) ? `"${escaped}"` : escaped;
-  };
-
-  const headerRow = resolvedColumns.map((column) => escapeValue(canonicalLibraryCsvHeader(column))).join(',');
-  const bodyRows = rows.map((row) =>
-    resolvedColumns
-      .map((column) => escapeValue(normalizeCsvDownloadValue(column, row[column])))
-      .join(',')
-  );
-  return new Blob([`${headerRow}\n${bodyRows.join('\n')}\n`], { type: 'text/csv;charset=utf-8;' });
-}
-
 function triggerCsvDownload(blob, filename) {
   const link = document.createElement('a');
   const url = URL.createObjectURL(blob);
@@ -2961,6 +2865,8 @@ async function extractLibraryRelatedData() {
       sortOrder: currentLibraryDataSort.sortOrder
     };
 
+    // The server streams a ZIP of the five CSVs (items, ISBNs, subjects,
+    // transactions and the barcode mapping), built as the data is read.
     const response = await fetch('/libraryData/extract-related-data', {
       method: 'POST',
       headers: {
@@ -2969,57 +2875,29 @@ async function extractLibraryRelatedData() {
       body: JSON.stringify(payloadToSend)
     });
 
-    const payload = await response.json();
+    const contentType = response.headers.get('content-type') || '';
 
-    if (!response.ok || !payload || payload.error) {
-      throw new Error(payload && payload.details ? payload.details : (payload && payload.error) || 'Failed to extract related data.');
+    if (contentType.includes('application/json')) {
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload || payload.error) {
+        throw new Error(payload && payload.details ? payload.details : (payload && payload.error) || 'Failed to extract related data.');
+      }
+      if (!payload.recordCount) {
+        alert('No records match the current library filters for extraction.');
+        return;
+      }
     }
 
-    const bookDataColumns = [
-      'item_library_code',
-      'item_barcode',
-      'item_call_number',
-      'item_collection',
-      'item_type',
-      'item_status',
-      'catalog_title',
-      'catalog_author',
-      'item_category1',
-      'item_category2',
-      'item_category3',
-      'item_category4',
-      'item_category5',
-      'item_created_date',
-      'item_last_activity_date',
-      'item_legacy_total_charges',
-      'item_price',
-      'time_frame',
-      'average_annual_turnover',
-      'bisac',
-      'geography',
-      'library_quantity'
-    ];
-
-    const downloads = [
-      { name: 'library_bookdatadev_filtered.csv', rows: payload.bookdata || [], columns: bookDataColumns },
-      { name: 'library_isbndata_filtered.csv', rows: payload.isbn || [], columns: ['item_barcode', 'bib_marc_isbn', 'catalog_flex_id'] },
-      { name: 'library_subjects_filtered.csv', rows: payload.subjects || [], columns: ['item_barcode', 'subject'] },
-      { name: 'library_transactions_filtered.csv', rows: payload.transactions || [], columns: ['item_barcode', 'trans_stat_desc', 'trans_stat_date',       'trans_stat_station_library'] },
-            { name: 'library_barcode_mapping.csv', rows: payload.barcodeMap || [], columns: ['original_barcode', 'random_barcode'] }
-          ];
-
-    const recordCount = Array.isArray(payload.bookdata) ? payload.bookdata.length : 0;
-    if (recordCount === 0) {
-      alert('No records match the current library filters for extraction.');
-      return;
+    if (!response.ok || !contentType.includes('application/zip')) {
+      throw new Error(`Failed to extract related data (server returned ${response.status}).`);
     }
 
-    downloads.forEach(({ name, rows, columns }) => {
-      const blob = createCsvDownloadBlob(rows, columns);
-      triggerCsvDownload(blob, name);
-    });
+    const recordCount = Number(response.headers.get('x-record-count')) || 0;
+    const blob = await response.blob();
+    const timestamp = new Date().toISOString().slice(0, 10);
+    triggerCsvDownload(blob, `library_extract_${timestamp}.zip`);
 
-    alert(`Extracted full filtered data for ${recordCount} library records across 4 tables with randomised barcodes, plus a barcode mapping file.`);
+    alert(`Extracted full filtered data for ${recordCount.toLocaleString()} library records across 4 tables with randomised barcodes, plus a barcode mapping file, in one ZIP file.`);
   } catch (error) {
     console.error('Error extracting related library data:', error);
     alert(error.message || 'Failed to extract related library data.');
@@ -3076,93 +2954,29 @@ async function downloadLibraryDataFullAsCSV() {
       filterParams = filterParams ? `${filterParams}&${neverBorrowedParam}` : neverBorrowedParam;
     }
     
-    // Fetch all data (no limit)
-    const dataUrl = `/libraryData/top-turnover?sortBy=${currentLibraryDataSort.sortBy}&sortOrder=${currentLibraryDataSort.sortOrder}${filterParams ? '&' + filterParams : ''}`;
+    // The server streams the finished CSV, so large tables are never held as
+    // one JSON payload on either side.
+    const dataUrl = `/libraryData/export-csv?sortBy=${currentLibraryDataSort.sortBy}&sortOrder=${currentLibraryDataSort.sortOrder}${filterParams ? '&' + filterParams : ''}`;
     const dataResponse = await fetch(dataUrl);
-    const data = await dataResponse.json();
-    
-    if (!Array.isArray(data) || data.length === 0) {
+    const contentType = dataResponse.headers.get('content-type') || '';
+
+    if (dataResponse.status === 404 && contentType.includes('application/json')) {
       alert('No data available to download');
       return;
     }
-    
-    // Build CSV content
-    const headers = [
-      'item_library_code', 'item_barcode', 'item_call_number', 'item_collection', 'item_type', 'item_status',
-      'catalog_author', 'catalog_title', 'item_category1', 'item_category2', 'item_category3', 'item_category4', 'item_category5',
-      'item_created_date', 'item_last_activity_date', 'item_legacy_total_charges', 'item_price', 'time_frame', 'average_annual_turnover'
-    ];
-    
-    let csvContent = headers.map(h => capitalizeHeader(h)).join(',') + '\n';
-    
-    // Process each data row
-    data.forEach(book => {
-      const formatDate = date => {
-        if (!date) return 'N/A';
-        const d = new Date(date);
-        const day = String(d.getDate()).padStart(2, '0');
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const year = d.getFullYear();
-        return `${day}/${month}/${year}`;
-      };
-      
-      const formatCost = cost => {
-        if (!cost || cost === 0) return '0.00';
-        return parseFloat(cost).toFixed(2);
-      };
-      
-      const formatTimeFrame = days => {
-        if (!days && days !== 0) return 'N/A';
-        if (days === 0) return '0';
-        return days.toString();
-      };
-      
-      const formatTurnover = turnover => {
-        if (!turnover || turnover === 0) return '0';
-        return parseFloat(turnover).toFixed(1);
-      };
-      
-      const escapeCSV = (value) => {
-        if (value === null || value === undefined) return 'N/A';
-        const str = String(value).trim();
-        const escaped = str.replace(/"/g, '""');
-        if (escaped.includes(',') || escaped.includes('"') || escaped.includes('\n')) {
-          return `"${escaped}"`;
-        }
-        return escaped;
-      };
 
-      const formattedBarcode = book.item_barcode ? book.item_barcode : 'N/A';
+    if (!dataResponse.ok || !contentType.includes('text/csv')) {
+      let message = `server returned ${dataResponse.status}`;
+      if (contentType.includes('application/json')) {
+        const payload = await dataResponse.json().catch(() => null);
+        if (payload) message = payload.details || payload.message || payload.error || message;
+      }
+      throw new Error(message);
+    }
 
-      const rowData = [
-        escapeCSV(book.item_library_code),
-        escapeCSV(formattedBarcode),
-        escapeCSV(book.item_call_number),
-        escapeCSV(book.item_collection),
-        escapeCSV(book.item_type),
-        escapeCSV(book.item_status),
-        escapeCSV(book.catalog_author),
-        escapeCSV(book.catalog_title),
-        escapeCSV(book.item_category1),
-        escapeCSV(book.item_category2),
-        escapeCSV(book.item_category3),
-        escapeCSV(book.item_category4),
-        escapeCSV(book.item_category5),
-        formatDate(book.item_created_date),
-        formatDate(book.item_last_activity_date),
-        book.item_legacy_total_charges || '0',
-        formatCost(book.item_price),
-        formatTimeFrame(book.time_frame),
-        formatTurnover(book.average_annual_turnover)
-      ];
-      
-      csvContent += rowData.join(',') + '\n';
-    });
-    
-    // Create blob and download
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const blob = await dataResponse.blob();
     const link = document.createElement('a');
-    
+
     // Generate filename with timestamp and filter info
     const timestamp = new Date().toISOString().slice(0, 10);
     let filename = `library_data_full_${timestamp}`;
@@ -3192,7 +3006,7 @@ async function downloadLibraryDataFullAsCSV() {
       document.body.removeChild(link);
     }
     
-    alert(`Successfully downloaded ${data.length} records!`);
+    alert(`Successfully downloaded ${totalRecords} records!`);
     
   } catch (error) {
     console.error('Error downloading full library data:', error);

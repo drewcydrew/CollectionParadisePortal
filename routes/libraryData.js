@@ -1,5 +1,126 @@
 const express = require('express');
 const crypto = require('crypto');
+const { Readable, pipeline } = require('stream');
+const archiver = require('archiver');
+const {
+  DEFAULT_BATCH_SIZE,
+  streamCsvFromQuery,
+  fetchCursorBatches,
+  formatIsoDateAsDmy
+} = require('../lib/stream-csv-export');
+
+// --- CSV formatting for "Download entire table" -----------------------------
+// Mirrors the formatting the browser used when it built this file itself.
+
+const LIBRARY_FULL_CSV_COLUMNS = [
+  'item_library_code', 'item_barcode', 'item_call_number', 'item_collection', 'item_type', 'item_status',
+  'catalog_author', 'catalog_title', 'item_category1', 'item_category2', 'item_category3', 'item_category4', 'item_category5',
+  'item_created_date', 'item_last_activity_date', 'item_legacy_total_charges', 'item_price', 'time_frame', 'average_annual_turnover'
+];
+
+// snake_case to Title_Case, keeping "ISBN" upper case (same as the browser's capitalizeHeader).
+function capitalizeHeader(header) {
+  return header
+    .split('_')
+    .map((word) => (word.toLowerCase() === 'isbn'
+      ? word.toUpperCase()
+      : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()))
+    .join('_');
+}
+
+function escapeLibraryCsvValue(value) {
+  if (value === null || value === undefined) return 'N/A';
+  const escaped = String(value).trim().replace(/"/g, '""');
+  return /[,"\n]/.test(escaped) ? `"${escaped}"` : escaped;
+}
+
+function formatLibraryFullCsvRow(book) {
+  const formatDate = (isoDate) => (isoDate ? formatIsoDateAsDmy(isoDate) : 'N/A');
+  const formatCost = (cost) => (!cost || cost === 0 ? '0.00' : parseFloat(cost).toFixed(2));
+  const formatTimeFrame = (days) => {
+    if (!days && days !== 0) return 'N/A';
+    if (days === 0) return '0';
+    return days.toString();
+  };
+  const formatTurnover = (turnover) => (!turnover || turnover === 0 ? '0' : parseFloat(turnover).toFixed(1));
+
+  return [
+    escapeLibraryCsvValue(book.item_library_code),
+    escapeLibraryCsvValue(book.item_barcode ? book.item_barcode : 'N/A'),
+    escapeLibraryCsvValue(book.item_call_number),
+    escapeLibraryCsvValue(book.item_collection),
+    escapeLibraryCsvValue(book.item_type),
+    escapeLibraryCsvValue(book.item_status),
+    escapeLibraryCsvValue(book.catalog_author),
+    escapeLibraryCsvValue(book.catalog_title),
+    escapeLibraryCsvValue(book.item_category1),
+    escapeLibraryCsvValue(book.item_category2),
+    escapeLibraryCsvValue(book.item_category3),
+    escapeLibraryCsvValue(book.item_category4),
+    escapeLibraryCsvValue(book.item_category5),
+    formatDate(book.item_created_date),
+    formatDate(book.item_last_activity_date),
+    String(book.item_legacy_total_charges || '0'),
+    formatCost(book.item_price),
+    formatTimeFrame(book.time_frame),
+    formatTurnover(book.average_annual_turnover)
+  ];
+}
+
+// --- CSV formatting for "Extract information" -------------------------------
+// Mirrors the browser's createCsvDownloadBlob / canonicalLibraryCsvHeader.
+
+const EXTRACT_CSV_HEADERS = {
+  item_library_code: 'Item_Library_Code',
+  item_barcode: 'Item_Barcode',
+  item_call_number: 'Item_Call_Number',
+  item_collection: 'Item_Collection',
+  item_type: 'Item_Type',
+  item_status: 'Item_Status',
+  catalog_title: 'Catalog_Title',
+  catalog_author: 'Catalog_Author',
+  item_category1: 'Item_Category1',
+  item_category2: 'Item_Category2',
+  item_category3: 'Item_Category3',
+  item_category4: 'Item_Category4',
+  item_category5: 'Item_Category5',
+  item_created_date: 'Item_Created_Date',
+  item_last_activity_date: 'Item_Last_Activity_Date',
+  item_legacy_total_charges: 'Item_Legacy_Total_Charges',
+  item_price: 'Item_Price',
+  time_frame: 'Time_Frame',
+  average_annual_turnover: 'Average_Annual_Turnover',
+  bisac: 'Bisac',
+  geography: 'Geography',
+  library_quantity: 'Library_Quantity',
+  bib_marc_isbn: 'Bib_Marc_Isbn',
+  catalog_flex_id: 'Catalog_Flex_Id',
+  subject: 'Subject',
+  trans_stat_desc: 'Trans_Stat_Desc',
+  trans_stat_date: 'Trans_Stat_Date',
+  trans_stat_station_library: 'Trans_Stat_Station_Library'
+};
+
+function escapeExtractCsvValue(value) {
+  const raw = value === null || value === undefined ? '' : String(value).trim();
+  const escaped = raw.replace(/"/g, '""');
+  return /[",\n]/.test(escaped) ? `"${escaped}"` : escaped;
+}
+
+function formatExtractCsvValue(column, value) {
+  if (column.includes('date') && value !== null && value !== undefined && value !== '') {
+    return escapeExtractCsvValue(formatIsoDateAsDmy(value));
+  }
+  return escapeExtractCsvValue(value);
+}
+
+// Builds a SELECT list that returns DATE columns as 'YYYY-MM-DD' text, so they
+// are formatted from the stored calendar date with no timezone conversion.
+function selectListFor(columns, dateColumns = []) {
+  return columns
+    .map((column) => (dateColumns.includes(column) ? `${column}::text AS ${column}` : column))
+    .join(', ');
+}
 
 // Builds a unique random digit string of the same length for each barcode
 function buildRandomBarcodeMap(barcodes) {
@@ -401,123 +522,283 @@ router.post('/upload-csv', async (req, res) => {
   }
 });
   
+  // Builds the item filter shared by the full-table export and the extract.
+  function buildLibraryItemFilter({ libraries = [], collections = [], excludeNeverBorrowed = false }) {
+    const whereConditions = [];
+    const queryParams = [];
+    let paramCounter = 1;
+
+    if (libraries.length > 0) {
+      const libraryPlaceholders = libraries.map(() => `$${paramCounter++}`).join(', ');
+      whereConditions.push(`item_library_code IN (${libraryPlaceholders})`);
+      queryParams.push(...libraries);
+    }
+
+    if (collections.length > 0) {
+      const collectionPlaceholders = collections.map(() => `$${paramCounter++}`).join(', ');
+      whereConditions.push(`item_collection IN (${collectionPlaceholders})`);
+      queryParams.push(...collections);
+    }
+
+    if (excludeNeverBorrowed) {
+      whereConditions.push(`item_legacy_total_charges > 0`);
+    }
+
+    const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
+    return { whereClause, queryParams };
+  }
+
+  /**
+   * POST /extract-related-data
+   * Streams a ZIP of five CSVs for the filtered library items: the items, and
+   * their ISBN, subject and transaction rows, all with randomised barcodes,
+   * plus the original-to-random barcode mapping. Each CSV is read through a
+   * database cursor and compressed as it goes, so memory stays flat however
+   * many rows are involved.
+   */
   router.post('/extract-related-data', async (req, res) => {
+    const libraries = Array.isArray(req.body && req.body.libraries) ? req.body.libraries : [];
+    const collections = Array.isArray(req.body && req.body.collections) ? req.body.collections : [];
+    const excludeNeverBorrowed = req.body && req.body.excludeNeverBorrowed === true;
+    const { whereClause, queryParams } = buildLibraryItemFilter({ libraries, collections, excludeNeverBorrowed });
+
+    let client;
+    let clientBroken = false;
+    let aborted = false;
+    const sources = [];
+
     try {
-      const libraries = Array.isArray(req.body && req.body.libraries) ? req.body.libraries : [];
-      const collections = Array.isArray(req.body && req.body.collections) ? req.body.collections : [];
-      const excludeNeverBorrowed = req.body && req.body.excludeNeverBorrowed === true;
+      client = await pool.connect();
+      // One snapshot for every query, so all five files describe the same data.
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
 
-      let whereConditions = [];
-      const queryParams = [];
-      let paramCounter = 1;
-
-      if (libraries.length > 0) {
-        const libraryPlaceholders = libraries.map(() => `$${paramCounter++}`).join(', ');
-        whereConditions.push(`item_library_code IN (${libraryPlaceholders})`);
-        queryParams.push(...libraries);
-      }
-
-      if (collections.length > 0) {
-        const collectionPlaceholders = collections.map(() => `$${paramCounter++}`).join(', ');
-        whereConditions.push(`item_collection IN (${collectionPlaceholders})`);
-        queryParams.push(...collections);
-      }
-
-      if (excludeNeverBorrowed) {
-        whereConditions.push(`item_legacy_total_charges > 0`);
-      }
-
-      const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
-      const bookDataQuery = `
-        SELECT
-          item_library_code,
-          item_barcode,
-          item_call_number,
-          item_collection,
-          item_type,
-          item_status,
-          catalog_title,
-          catalog_author,
-          item_category1,
-          item_category2,
-          item_category3,
-          item_category4,
-          item_category5,
-          item_created_date,
-          item_last_activity_date,
-          item_legacy_total_charges,
-          item_price,
-          time_frame,
-          average_annual_turnover,
-          bisac,
-          geography,
-          library_quantity
-        FROM ${TABLES.SEARCHTABLE}
-        ${whereClause}
-        ORDER BY item_last_activity_date DESC NULLS LAST
-      `;
-
-      const bookDataResult = await pool.query(bookDataQuery, queryParams);
-      const uniqueBarcodes = [...new Set(bookDataResult.rows
+      const barcodeResult = await client.query(
+        `SELECT item_barcode FROM ${TABLES.SEARCHTABLE} ${whereClause}`,
+        queryParams
+      );
+      const recordCount = barcodeResult.rowCount;
+      const uniqueBarcodes = [...new Set(barcodeResult.rows
         .map((row) => String(row.item_barcode || '').trim())
         .filter(Boolean))];
 
       if (uniqueBarcodes.length === 0) {
-        return res.json({
-          success: true,
-          bookdata: [],
-          isbn: [],
-          subjects: [],
-          transactions: []
-        });
+        await client.query('COMMIT');
+        return res.json({ success: true, recordCount: 0 });
       }
 
-      // Single array parameter avoids Postgres' 65,535 bind-parameter limit
-      const isbnQuery = `
-        SELECT *
-        FROM ${TABLES.ISBNTABLE}
-        WHERE item_barcode = ANY($1::text[])
-      `;
-
-      const subjectsQuery = `
-        SELECT *
-        FROM barcodesearch
-        WHERE item_barcode = ANY($1::text[])
-      `;
-
-      const transactionQuery = `
-        SELECT item_barcode, trans_stat_desc, trans_stat_date, trans_stat_station_library
-        FROM transaction_history
-        WHERE item_barcode = ANY($1::text[])
-      `;
-
-      const [isbnResult, subjectResult, transactionResult] = await Promise.all([
-        pool.query(isbnQuery, [uniqueBarcodes]),
-        pool.query(subjectsQuery, [uniqueBarcodes]),
-        pool.query(transactionQuery, [uniqueBarcodes])
-      ]);
-
       const barcodeMap = buildRandomBarcodeMap(uniqueBarcodes);
-      const randomizeRows = (rows) => rows.map((row) => {
-        const key = String(row.item_barcode || '').trim();
-        return barcodeMap.has(key) ? { ...row, item_barcode: barcodeMap.get(key) } : row;
-      });
+      const randomiseBarcode = (value) => {
+        const key = String(value || '').trim();
+        return barcodeMap.has(key) ? barcodeMap.get(key) : value;
+      };
 
-      res.json({
-        success: true,
-        bookdata: randomizeRows(bookDataResult.rows),
-        isbn: randomizeRows(isbnResult.rows),
-        subjects: randomizeRows(subjectResult.rows),
-        transactions: randomizeRows(transactionResult.rows),
-        barcodeMap: [...barcodeMap].map(([original_barcode, random_barcode]) => ({ original_barcode, random_barcode }))
+      const bookDataColumns = [
+        'item_library_code', 'item_barcode', 'item_call_number', 'item_collection', 'item_type', 'item_status',
+        'catalog_title', 'catalog_author', 'item_category1', 'item_category2', 'item_category3', 'item_category4',
+        'item_category5', 'item_created_date', 'item_last_activity_date', 'item_legacy_total_charges', 'item_price',
+        'time_frame', 'average_annual_turnover', 'bisac', 'geography', 'library_quantity'
+      ];
+      const transactionColumns = ['item_barcode', 'trans_stat_desc', 'trans_stat_date', 'trans_stat_station_library'];
+
+      // Single array parameter avoids Postgres' 65,535 bind-parameter limit.
+      const files = [
+        {
+          name: 'library_bookdatadev_filtered.csv',
+          columns: bookDataColumns,
+          text: `SELECT ${selectListFor(bookDataColumns, ['item_created_date', 'item_last_activity_date'])}
+                 FROM ${TABLES.SEARCHTABLE}
+                 ${whereClause}
+                 ORDER BY ${TABLES.SEARCHTABLE}.item_last_activity_date DESC NULLS LAST`,
+          params: queryParams
+        },
+        {
+          name: 'library_isbndata_filtered.csv',
+          columns: ['item_barcode', 'bib_marc_isbn', 'catalog_flex_id'],
+          text: `SELECT item_barcode, bib_marc_isbn, catalog_flex_id
+                 FROM ${TABLES.ISBNTABLE}
+                 WHERE item_barcode = ANY($1::text[])`,
+          params: [uniqueBarcodes]
+        },
+        {
+          name: 'library_subjects_filtered.csv',
+          columns: ['item_barcode', 'subject'],
+          text: `SELECT item_barcode, subject
+                 FROM barcodesearch
+                 WHERE item_barcode = ANY($1::text[])`,
+          params: [uniqueBarcodes]
+        },
+        {
+          name: 'library_transactions_filtered.csv',
+          columns: transactionColumns,
+          text: `SELECT ${selectListFor(transactionColumns, ['trans_stat_date'])}
+                 FROM transaction_history
+                 WHERE item_barcode = ANY($1::text[])`,
+          params: [uniqueBarcodes]
+        }
+      ];
+
+      const headerRowFor = (columns) => columns.map((column) => escapeExtractCsvValue(
+        EXTRACT_CSV_HEADERS[column] || capitalizeHeader(column)
+      )).join(',');
+
+      const formatRow = (columns, row) => columns.map((column) => formatExtractCsvValue(
+        column,
+        column === 'item_barcode' ? randomiseBarcode(row[column]) : row[column]
+      )).join(',');
+
+      async function* tableCsv(file, index) {
+        let wroteHeader = false;
+        const batches = fetchCursorBatches(client, {
+          text: file.text,
+          params: file.params,
+          cursorName: `extract_cursor_${index}`
+        });
+
+        for await (const rows of batches) {
+          if (aborted) return;
+          if (!wroteHeader) {
+            wroteHeader = true;
+            yield headerRowFor(file.columns) + '\n';
+          }
+          yield rows.map((row) => formatRow(file.columns, row)).join('\n') + '\n';
+        }
+
+        if (!wroteHeader) {
+          // Same as the old browser output for an empty table: raw column names.
+          yield file.columns.join(',') + '\n';
+        }
+      }
+
+      function* barcodeMappingCsv() {
+        yield headerRowFor(['original_barcode', 'random_barcode']) + '\n';
+        const entries = [...barcodeMap];
+        for (let start = 0; start < entries.length; start += DEFAULT_BATCH_SIZE) {
+          if (aborted) return;
+          yield entries.slice(start, start + DEFAULT_BATCH_SIZE)
+            .map(([original, random]) => `${escapeExtractCsvValue(original)},${escapeExtractCsvValue(random)}`)
+            .join('\n') + '\n';
+        }
+      }
+
+      const timestamp = new Date().toISOString().slice(0, 10);
+      res.status(200);
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="library_extract_${timestamp}.zip"`);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Record-Count', String(recordCount));
+
+      const archive = archiver('zip', { zlib: { level: 6 } });
+      archive.on('warning', (warning) => console.warn('[libraryData/extract] Archive warning:', warning));
+
+      // Each source reads one batch ahead and then waits while archiver compresses
+      // the entries in order; the shared client runs their queries one at a time.
+      files.forEach((file, index) => {
+        const source = Readable.from(tableCsv(file, index), { objectMode: false });
+        sources.push(source);
+        archive.append(source, { name: file.name });
       });
+      const mappingSource = Readable.from(barcodeMappingCsv(), { objectMode: false });
+      sources.push(mappingSource);
+      archive.append(mappingSource, { name: 'library_barcode_mapping.csv' });
+
+      // Any source error is re-emitted on the archive, which fails the pipeline below.
+      sources.forEach((source) => source.on('error', (error) => archive.emit('error', error)));
+
+      const finished = new Promise((resolve, reject) => {
+        pipeline(archive, res, (error) => (error ? reject(error) : resolve()));
+      });
+      // Failures surface through the pipeline; this only stops an unhandled rejection.
+      archive.finalize().catch(() => {});
+      await finished;
+
+      await client.query('COMMIT');
+      console.log(`[libraryData/extract] Streamed extract for ${recordCount} items (${archive.pointer()} bytes).`);
     } catch (error) {
-      console.error('Error extracting related library data:', error);
-      res.status(500).json({
-        error: 'An error occurred while extracting related library data.',
-        details: error.message
-      });
+      aborted = true;
+      if (error && error.code === 'ERR_STREAM_PREMATURE_CLOSE') {
+        console.warn('[libraryData/extract] Client disconnected; extract abandoned.');
+      } else {
+        console.error('Error extracting related library data:', error);
+      }
+
+      // Stop every source and wait for any query in flight to settle before
+      // the connection goes back to the pool.
+      sources.forEach((source) => source.destroy());
+      await Promise.all(sources.map((source) => (source.closed
+        ? null
+        : new Promise((resolve) => source.once('close', resolve)))));
+
+      clientBroken = true;
+      if (client) {
+        try {
+          await client.query('ROLLBACK');
+          clientBroken = false;
+        } catch (rollbackError) {
+          console.error('[libraryData/extract] Rollback failed:', rollbackError);
+        }
+      }
+
+      if (!res.headersSent) {
+        res.status(500).json({
+          error: 'An error occurred while extracting related library data.',
+          details: error.message
+        });
+      } else if (!res.destroyed) {
+        res.destroy();
+      }
+    } finally {
+      if (client) {
+        client.release(clientBroken);
+      }
     }
+  });
+
+  /**
+   * GET /export-csv
+   * Streams every library item matching the current filters as the
+   * "Download entire table" CSV. Takes the same query parameters as /top-turnover.
+   */
+  router.get('/export-csv', async (req, res) => {
+    const sortBy = req.query.sortBy || 'item_last_activity_date';
+    const sortOrder = String(req.query.sortOrder || 'DESC').toUpperCase();
+    const validSortFields = [
+      'item_created_date',
+      'item_last_activity_date',
+      'item_legacy_total_charges',
+      'item_price',
+      'time_frame',
+      'average_annual_turnover'
+    ];
+
+    if (!validSortFields.includes(sortBy)) {
+      return res.status(400).json({ error: 'Invalid sortBy parameter', validOptions: validSortFields, provided: sortBy });
+    }
+    if (!['ASC', 'DESC'].includes(sortOrder)) {
+      return res.status(400).json({ error: 'Invalid sortOrder parameter', validOptions: ['ASC', 'DESC'], provided: sortOrder });
+    }
+
+    const { whereClause, queryParams } = buildLibraryItemFilter({
+      libraries: req.query.libraries ? req.query.libraries.split(',') : [],
+      collections: req.query.collections ? req.query.collections.split(',') : [],
+      excludeNeverBorrowed: req.query.excludeNeverBorrowed === 'true'
+    });
+
+    await streamCsvFromQuery({
+      pool,
+      res,
+      text: `
+        SELECT ${selectListFor(LIBRARY_FULL_CSV_COLUMNS, ['item_created_date', 'item_last_activity_date'])}
+        FROM ${TABLES.SEARCHTABLE}
+        ${whereClause}
+        ORDER BY ${TABLES.SEARCHTABLE}.${sortBy} ${sortOrder} NULLS LAST
+      `,
+      params: queryParams,
+      headers: LIBRARY_FULL_CSV_COLUMNS.map(capitalizeHeader),
+      toRow: formatLibraryFullCsvRow,
+      filename: `library_data_full_${new Date().toISOString().slice(0, 10)}.csv`,
+      logLabel: 'libraryData/export-csv',
+      onEmpty: (response) => response.status(404).json({ error: 'No data available to download' })
+    });
   });
 
   /**
