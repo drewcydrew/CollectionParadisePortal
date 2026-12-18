@@ -2,6 +2,12 @@
 module.exports = function(pool, TABLES, cache) {
   const express = require('express');
   const { randomUUID } = require('crypto');
+  const {
+    streamCsvFromQuery,
+    escapeCsvValue,
+    formatBarcodeForCsv,
+    formatIsoDateForCsv
+  } = require('../lib/stream-csv-export');
   const router = express.Router();
 
   const TRANSACTIONS_METADATA_TABLE = 'dataset_sync_metadata';
@@ -336,50 +342,51 @@ module.exports = function(pool, TABLES, cache) {
   });
 
   // GET /api/transaction-history/export
-  // Unpaginated transaction rows for CSV export, honoring the same search/sort as /items.
+  // Streams every matching transaction as a CSV download, honoring the same search/sort as /items.
   router.get('/export', async (req, res) => {
-    try {
-      const { q, sortBy, sortOrder } = req.query;
+    const { q, sortBy, sortOrder } = req.query;
 
-      const validSortFields = {
-        date: 'trans_stat_date',
-        barcode: 'item_barcode',
-        status: 'trans_stat_desc'
-      };
+    const validSortFields = {
+      date: 'trans_stat_date',
+      barcode: 'item_barcode',
+      status: 'trans_stat_desc'
+    };
 
-      const selectedSortField = sortBy && validSortFields[sortBy] ? validSortFields[sortBy] : 'trans_stat_date';
-      const selectedSortOrder = String(sortOrder || 'DESC').toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+    const selectedSortField = sortBy && validSortFields[sortBy] ? validSortFields[sortBy] : 'trans_stat_date';
+    const selectedSortOrder = String(sortOrder || 'DESC').toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
-      const whereConditions = [];
-      const params = [];
+    const whereConditions = [];
+    const params = [];
 
-      if (q && String(q).trim()) {
-        params.push(`%${String(q).trim()}%`);
-        whereConditions.push(`(item_barcode ILIKE $${params.length} OR trans_stat_desc ILIKE $${params.length})`);
-      }
-
-      const whereClause = whereConditions.length ? `WHERE ${whereConditions.join(' AND ')}` : '';
-
-      const dataQuery = `
-        SELECT item_barcode, trans_stat_desc, trans_stat_date
-        FROM transaction_history
-        ${whereClause}
-        ORDER BY ${selectedSortField} ${selectedSortOrder}, item_barcode ASC
-      `;
-
-      const result = await pool.query(dataQuery, params);
-
-      return res.json({
-        items: result.rows,
-        total: result.rowCount
-      });
-    } catch (error) {
-      console.error('Transaction history export error:', error);
-      return res.status(500).json({
-        error: 'Failed to export transaction history',
-        message: error.message
-      });
+    if (q && String(q).trim()) {
+      params.push(`%${String(q).trim()}%`);
+      whereConditions.push(`(item_barcode ILIKE $${params.length} OR trans_stat_desc ILIKE $${params.length})`);
     }
+
+    const whereClause = whereConditions.length ? `WHERE ${whereConditions.join(' AND ')}` : '';
+
+    const dataQuery = `
+      SELECT item_barcode, trans_stat_desc, trans_stat_date::text AS trans_stat_day
+      FROM transaction_history
+      ${whereClause}
+      ORDER BY ${selectedSortField} ${selectedSortOrder}, item_barcode ASC
+    `;
+
+    const timestamp = new Date().toISOString().slice(0, 10);
+    await streamCsvFromQuery({
+      pool,
+      res,
+      text: dataQuery,
+      params,
+      headers: ['item_barcode', 'trans_stat_desc', 'trans_stat_date'],
+      toRow: (row) => [
+        formatBarcodeForCsv(row.item_barcode),
+        escapeCsvValue(row.trans_stat_desc),
+        escapeCsvValue(formatIsoDateForCsv(row.trans_stat_day))
+      ],
+      filename: `transactions_data_full_${timestamp}.csv`,
+      logLabel: 'transaction-history/export'
+    });
   });
 
   // GET /api/transaction-history/metadata

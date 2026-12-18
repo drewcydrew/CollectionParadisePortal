@@ -549,7 +549,9 @@ function buildSubjectsCsv(items) {
 }
 
 function triggerSubjectsCsvDownload(csvContent, filename) {
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const blob = csvContent instanceof Blob
+    ? csvContent
+    : new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
 
   if (navigator.msSaveBlob) {
     navigator.msSaveBlob(blob, filename);
@@ -563,6 +565,7 @@ function triggerSubjectsCsvDownload(csvContent, filename) {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
 
 function downloadSubjectsVisibleCsv() {
@@ -576,7 +579,27 @@ function downloadSubjectsVisibleCsv() {
   triggerSubjectsCsvDownload(csv, `subjects_data_visible_${timestamp}.csv`);
 }
 
+// Reads a failed export response, which may be JSON from the app or an HTML
+// error page from the hosting proxy, and returns a readable message.
+async function readSubjectsExportError(response) {
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      const payload = await response.json();
+      return payload.message || payload.error || `Server returned ${response.status}`;
+    } catch (error) {
+      // fall through to the generic message
+    }
+  }
+  return `Server returned ${response.status} ${response.statusText || ''}`.trim();
+}
+
 async function downloadSubjectsFullCsv() {
+  if (!subjectsState.total) {
+    alert('No data available to download');
+    return;
+  }
+
   const filterMessage = subjectsState.query
     ? `\n\nActive search filter: "${subjectsState.query}"`
     : '\n\nNo search filter applied - downloading ALL records.';
@@ -600,22 +623,18 @@ async function downloadSubjectsFullCsv() {
       params.set('q', subjectsState.query);
     }
 
+    // The server streams the CSV ready-made, so large exports never have to be
+    // held as one JSON payload on either side.
     const response = await fetch(`/api/barcodesearch/export?${params.toString()}`);
-    const payload = await response.json();
+    const contentType = response.headers.get('content-type') || '';
 
-    if (!response.ok) {
-      throw new Error(payload.error || 'Failed to export Subjects data');
+    if (!response.ok || !contentType.includes('text/csv')) {
+      throw new Error(await readSubjectsExportError(response));
     }
 
-    const items = Array.isArray(payload.items) ? payload.items : [];
-    if (!items.length) {
-      alert('No data available to download');
-      return;
-    }
-
-    const csv = buildSubjectsCsv(items);
+    const blob = await response.blob();
     const timestamp = new Date().toISOString().slice(0, 10);
-    triggerSubjectsCsvDownload(csv, `subjects_data_full_${timestamp}.csv`);
+    triggerSubjectsCsvDownload(blob, `subjects_data_full_${timestamp}.csv`);
   } catch (error) {
     console.error('Error downloading full Subjects data:', error);
     alert(`Failed to download data: ${error.message}`);

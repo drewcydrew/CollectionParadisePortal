@@ -725,7 +725,9 @@ function buildTransactionsCsv(items) {
 }
 
 function triggerTransactionsCsvDownload(csvContent, filename) {
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const blob = csvContent instanceof Blob
+    ? csvContent
+    : new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
 
   if (navigator.msSaveBlob) {
     navigator.msSaveBlob(blob, filename);
@@ -739,6 +741,7 @@ function triggerTransactionsCsvDownload(csvContent, filename) {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
 
 function downloadTransactionsVisibleCsv() {
@@ -752,7 +755,27 @@ function downloadTransactionsVisibleCsv() {
   triggerTransactionsCsvDownload(csv, `transactions_data_visible_${timestamp}.csv`);
 }
 
+// Reads a failed export response, which may be JSON from the app or an HTML
+// error page from the hosting proxy, and returns a readable message.
+async function readTransactionsExportError(response) {
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      const payload = await response.json();
+      return payload.message || payload.error || `Server returned ${response.status}`;
+    } catch (error) {
+      // fall through to the generic message
+    }
+  }
+  return `Server returned ${response.status} ${response.statusText || ''}`.trim();
+}
+
 async function downloadTransactionsFullCsv() {
+  if (!transactionsState.total) {
+    alert('No data available to download');
+    return;
+  }
+
   const filterMessage = transactionsState.query
     ? `\n\nActive search filter: "${transactionsState.query}"`
     : '\n\nNo search filter applied - downloading ALL records.';
@@ -776,22 +799,18 @@ async function downloadTransactionsFullCsv() {
       params.set('q', transactionsState.query);
     }
 
+    // The server streams the CSV ready-made, so large exports never have to be
+    // held as one JSON payload on either side.
     const response = await fetch(`/api/transaction-history/export?${params.toString()}`);
-    const payload = await response.json();
+    const contentType = response.headers.get('content-type') || '';
 
-    if (!response.ok) {
-      throw new Error(payload.error || 'Failed to export transactions data');
+    if (!response.ok || !contentType.includes('text/csv')) {
+      throw new Error(await readTransactionsExportError(response));
     }
 
-    const items = Array.isArray(payload.items) ? payload.items : [];
-    if (!items.length) {
-      alert('No data available to download');
-      return;
-    }
-
-    const csv = buildTransactionsCsv(items);
+    const blob = await response.blob();
     const timestamp = new Date().toISOString().slice(0, 10);
-    triggerTransactionsCsvDownload(csv, `transactions_data_full_${timestamp}.csv`);
+    triggerTransactionsCsvDownload(blob, `transactions_data_full_${timestamp}.csv`);
   } catch (error) {
     console.error('Error downloading full transactions data:', error);
     alert(`Failed to download data: ${error.message}`);

@@ -1,5 +1,10 @@
 const express = require('express');
 const { randomUUID } = require('crypto');
+const {
+  streamCsvFromQuery,
+  escapeCsvValue,
+  formatBarcodeForCsv
+} = require('../lib/stream-csv-export');
 const router = express.Router();
 
 module.exports = function(pool, TABLES, cache) {
@@ -146,53 +151,53 @@ module.exports = function(pool, TABLES, cache) {
 
   /**
    * GET /export
-   * Unpaginated barcode + subject list for CSV export, honoring the same search/sort as /items.
+   * Streams every matching barcode + subject row as a CSV download, honoring the same search/sort as /items.
    */
   router.get('/export', async (req, res) => {
-    try {
-      const { q, sortBy, sortOrder } = req.query;
+    const { q, sortBy, sortOrder } = req.query;
 
-      const validSortFields = {
-        barcode: 'bs.item_barcode',
-        subject: 'bs.subject'
-      };
+    const validSortFields = {
+      barcode: 'bs.item_barcode',
+      subject: 'bs.subject'
+    };
 
-      const sortField = sortBy && validSortFields[sortBy] ? validSortFields[sortBy] : 'bs.item_barcode';
-      const orderDirection = sortOrder && String(sortOrder).toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
+    const sortField = sortBy && validSortFields[sortBy] ? validSortFields[sortBy] : 'bs.item_barcode';
+    const orderDirection = sortOrder && String(sortOrder).toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
 
-      const params = [];
-      const whereConditions = ['(bs.subject IS NULL OR LENGTH(bs.subject) <= 50)'];
+    const params = [];
+    const whereConditions = ['(bs.subject IS NULL OR LENGTH(bs.subject) <= 50)'];
 
-      if (q && String(q).trim() !== '') {
-        const queryText = `%${String(q).trim()}%`;
-        params.push(queryText);
-        whereConditions.push(`(bs.item_barcode ILIKE $${params.length} OR bs.subject ILIKE $${params.length})`);
-      }
-
-      const whereClause = `WHERE ${whereConditions.join(' AND ')}`;
-
-      const dataQuery = `
-        SELECT
-          bs.item_barcode,
-          bs.subject
-        FROM barcodesearch bs
-        ${whereClause}
-        ORDER BY ${sortField} ${orderDirection} NULLS LAST
-      `;
-
-      const result = await pool.query(dataQuery, params);
-
-      res.json({
-        items: result.rows,
-        total: result.rowCount
-      });
-    } catch (err) {
-      console.error('Error exporting barcodesearch items:', err);
-      res.status(500).json({
-        error: 'An error occurred while exporting barcode + subject items.',
-        details: err.message
-      });
+    if (q && String(q).trim() !== '') {
+      const queryText = `%${String(q).trim()}%`;
+      params.push(queryText);
+      whereConditions.push(`(bs.item_barcode ILIKE $${params.length} OR bs.subject ILIKE $${params.length})`);
     }
+
+    const whereClause = `WHERE ${whereConditions.join(' AND ')}`;
+
+    const dataQuery = `
+      SELECT
+        bs.item_barcode,
+        bs.subject
+      FROM barcodesearch bs
+      ${whereClause}
+      ORDER BY ${sortField} ${orderDirection} NULLS LAST
+    `;
+
+    const timestamp = new Date().toISOString().slice(0, 10);
+    await streamCsvFromQuery({
+      pool,
+      res,
+      text: dataQuery,
+      params,
+      headers: ['item_barcode', 'subject'],
+      toRow: (row) => [
+        formatBarcodeForCsv(row.item_barcode),
+        escapeCsvValue(row.subject)
+      ],
+      filename: `subjects_data_full_${timestamp}.csv`,
+      logLabel: 'barcodesearch/export'
+    });
   });
 
   async function ensureSubjectsMetadataTable(clientOrPool) {
