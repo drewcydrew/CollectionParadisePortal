@@ -1,31 +1,11 @@
 const express = require('express');
 const firebaseAdmin = require('firebase-admin');
-const DISPLAY_NAME_MAX_LENGTH = 120;
-
-// Basic email format check — not RFC-exhaustive, catches obvious mistakes
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function normalizeOptionalEmail(email) {
-  if (email === undefined || email === null || String(email).trim() === '') {
-    return null;
-  }
-
-  const normalized = String(email).trim().toLowerCase();
-  if (!EMAIL_RE.test(normalized)) {
-    return { error: 'If provided, email must be a valid email address.' };
-  }
-
-  return normalized;
-}
-
-function normalizeOptionalDisplayName(displayName) {
-  if (displayName === undefined || displayName === null) {
-    return null;
-  }
-
-  const normalized = String(displayName).trim();
-  return normalized === '' ? null : normalized;
-}
+const {
+  DISPLAY_NAME_MAX_LENGTH,
+  normalizeOptionalEmail,
+  normalizeOptionalDisplayName,
+  provisionMissingTenantUsers
+} = require('../lib/tenant-user-directory');
 
 function normalizeOptionalText(value) {
   if (value === undefined || value === null) {
@@ -184,35 +164,60 @@ module.exports = function(pool, TABLES, cache, firebaseFirestore) {
         return res.status(200).json([]);
       }
 
-      const result = await pool.query(
+      // Selects every row for the members, deactivated ones included, so
+      // members with no row at all can be told apart from deactivated ones.
+      const selectMemberRows = () => pool.query(
         `SELECT
            id,
            firebase_id,
            email,
            display_name,
-           COALESCE(NULLIF(TRIM(display_name), ''), NULLIF(TRIM(email), ''), firebase_id, id::text) AS display_label
+           COALESCE(NULLIF(TRIM(display_name), ''), NULLIF(TRIM(email), ''), firebase_id, id::text) AS display_label,
+           (COALESCE(is_active, true) = true AND deleted_at IS NULL) AS is_listed
          FROM users
          WHERE firebase_id = ANY($1)
-           AND COALESCE(is_active, true) = true
-           AND deleted_at IS NULL
          ORDER BY COALESCE(NULLIF(TRIM(display_name), ''), NULLIF(TRIM(email), ''), firebase_id, id::text)`,
         [validFirebaseIds]
       );
+      // Deactivated rows stay deactivated and are simply left out of the list.
+      const toListedUsers = (rows) => rows
+        .filter((row) => row.is_listed)
+        .map(({ is_listed: _isListed, ...user }) => user);
 
-      const dbUserIds = new Set(result.rows.map((row) => String(row.firebase_id)));
-      const missingFirebaseIds = validFirebaseIds.filter((firebaseId) => !dbUserIds.has(firebaseId));
+      let memberRows = (await selectMemberRows()).rows;
+      const existingIds = new Set(memberRows.map((row) => String(row.firebase_id)));
+      const absentFirebaseIds = validFirebaseIds.filter((firebaseId) => !existingIds.has(firebaseId));
 
-      if (missingFirebaseIds.length > 0) {
-        return res.status(409).json({
-          success: false,
-          error: 'Some valid Firebase tenant members are missing from the Postgres users table.',
-          tenantId,
-          missingFirebaseIds,
-          validFirebaseIds
-        });
+      // Members with no row at all are added from their Firestore profile.
+      let addedCount = 0;
+      if (absentFirebaseIds.length > 0) {
+        try {
+          const { provisioned, skipped } = await provisionMissingTenantUsers({
+            pool,
+            firestore: firebaseFirestore,
+            firebaseIds: absentFirebaseIds
+          });
+          console.log('[users/list] Added missing tenant members', {
+            tenantId,
+            added: provisioned.length,
+            skipped
+          });
+          addedCount = provisioned.length;
+        } catch (provisionError) {
+          // Show everyone who already has a row rather than failing the list.
+          console.error('[users/list] Failed to add missing tenant members', {
+            tenantId,
+            absentFirebaseIds,
+            error: provisionError.message
+          });
+        }
       }
 
-      return res.status(200).json(result.rows);
+      if (addedCount > 0) {
+        memberRows = (await selectMemberRows()).rows;
+      }
+
+      return res.status(200).json(toListedUsers(memberRows));
     } catch (err) {
       console.error('users/list error:', err);
       return res.status(500).json({

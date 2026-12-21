@@ -24,6 +24,8 @@ function updateTransactionsControlState() {
   const disabled = loading || uploading || downloading;
 
   const searchBtn = document.getElementById('transactionsSearchBtn');
+
+  
   const clearBtn = document.getElementById('transactionsClearBtn');
   const refreshBtn = document.getElementById('transactionsRefreshBtn');
   const prevBtn = document.getElementById('transactionsPrevBtn');
