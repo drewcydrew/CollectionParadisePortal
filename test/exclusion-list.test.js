@@ -89,6 +89,39 @@ describe('exclusion list route', () => {
     assert.deepEqual(queries[1].params, ['12345', null]);
   });
 
+  it('resets the expiry when an update supplies a duration', async () => {
+    const queries = [];
+    const pool = {
+      async query(sql, params) {
+        queries.push({ sql, params });
+        return { rowCount: 1, rows: [{ id: 2, barcode: params[0], expires_at: null }] };
+      },
+    };
+
+    const timed = await requestRoute({
+      pool, method: 'PUT', path: '/2', body: { barcode: '123', duration: 'month' },
+    });
+    const permanent = await requestRoute({
+      pool, method: 'PUT', path: '/2', body: { barcode: '123', duration: 'permanent' },
+    });
+    const unchanged = await requestRoute({
+      pool, method: 'PUT', path: '/2', body: { barcode: '123' },
+    });
+    const invalid = await requestRoute({
+      pool, method: 'PUT', path: '/2', body: { barcode: '123', duration: 'decade' },
+    });
+
+    assert.equal(timed.status, 200);
+    assert.equal(permanent.status, 200);
+    assert.equal(unchanged.status, 200);
+    assert.equal(invalid.status, 400);
+    assert.equal(queries.length, 3);
+    assert.match(queries[0].sql, /CASE WHEN \$3::boolean THEN now\(\) \+ \$2::interval ELSE expires_at END/);
+    assert.deepEqual(queries[0].params, ['123', '1 month', true, 2]);
+    assert.deepEqual(queries[1].params, ['123', null, true, 2]);
+    assert.deepEqual(queries[2].params, ['123', null, false, 2]);
+  });
+
   it('rejects invalid barcodes and missing rows without running unsafe queries', async () => {
     let queryCount = 0;
     const pool = {
