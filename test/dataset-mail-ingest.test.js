@@ -244,22 +244,41 @@ test('a transient failure leaves the message for a retry, then gives up on the t
   assert.match(mail.calls.sent[0].text, /gave up after 3 attempts/);
 });
 
-test('a library file starts the classification pipeline after loading', async () => {
+test('classification starts once, after every file in the check has loaded', async () => {
   const headers = ['Item_Library_Code', 'Item_Barcode', 'Item_Call_Number', 'Item_Collection', 'Item_Type', 'Item_Status',
     'Item_Category1', 'Item_Category2', 'Item_Category3', 'Item_Category4', 'Item_Category5',
     'Item_Created_Date', 'Item_Last_Activity_Date', 'Item_Legacy_Total_Charges'];
   const csv = Buffer.from(`${headers.join(',')}\nCEN,30001,F SMI,AF,BOOK,Available,A,B,C,D,E,24/06/2024,01/11/2026,12\n`);
   let started = 0;
+  let isbnLoadedBeforeStart = null;
+  const library = message({ id: 'lib', internetMessageId: '<lib@example.org>', subject: 'Daily items',
+    receivedDateTime: '2026-12-23T01:30:00Z', attachments: [{ id: 'a1', name: 'bookdata.csv', isInline: false, content: csv }] });
   const { ingest, mail, db } = build({
-    messages: [message({ subject: 'Daily items', attachments: [{ id: 'a1', name: 'bookdata.csv', isInline: false, content: csv }] })],
-    startLibraryPipeline: async () => { started += 1; return 'lib-update-1'; }
+    messages: [library, message()],
+    startLibraryPipeline: async () => { started += 1; isbnLoadedBeforeStart = db.ran('INSERT INTO isbndata'); return 'lib-update-1'; }
   });
-  await ingest.pollOnce();
+  const run = await ingest.pollOnce();
 
+  assert.deepEqual(run.messages.map((m) => m.results[0].kind), ['library', 'isbn']);
   assert.equal(started, 1);
-  assert.equal(db.ran('INSERT INTO bookdatadev'), true);
+  assert.equal(isbnLoadedBeforeStart, true);
+  assert.deepEqual(run.pipeline, { started: true, jobId: 'lib-update-1' });
   assert.equal(db.log[0].dataset_kind, 'library');
-  assert.match(mail.calls.sent[0].text, /1 rows replaced library\. Classification started \(job lib-update-1\)/);
+  assert.match(mail.calls.sent[0].text, /1 rows replaced library\. Classification starts once the other files/);
+
+  const none = build({ messages: [message()], startLibraryPipeline: async () => { started += 1; return 'x'; } });
+  assert.equal((await none.ingest.pollOnce()).pipeline, null);
+  assert.equal(started, 1);
+
+  const failing = build({ messages: [library], startLibraryPipeline: async () => { throw new Error('pipeline busy'); } });
+  const failed = await failing.ingest.pollOnce();
+  assert.deepEqual(failed.pipeline, { started: false, error: 'pipeline busy' });
+  assert.equal(failing.mail.calls.sent.length, 2);
+  assert.match(failing.mail.calls.sent[1].subject, /Classification did not start/);
+
+  const dry = build({ messages: [library], startLibraryPipeline: async () => { started += 1; return 'x'; } });
+  assert.equal((await dry.ingest.pollOnce({ dryRun: true })).pipeline, null);
+  assert.equal(started, 1);
 });
 
 test('polling is skipped when another instance holds the lock or settings are missing', async () => {
