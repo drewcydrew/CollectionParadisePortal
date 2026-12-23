@@ -221,8 +221,8 @@ test('library dates keep their calendar day whatever the server timezone', () =>
   assert.equal(parseLibraryDate(''), null);
 });
 
-const libraryRecords = (count, library) => Array.from({ length: count }, (_, i) => ({
-  Item_Barcode: `3000${i}`, Item_Library_Code: library, Catalog_Title: `Title ${i}`, Item_Created_Date: '01/02/2024'
+const libraryRecords = (count, library, start = 0) => Array.from({ length: count }, (_, i) => ({
+  Item_Barcode: `3000${start + i}`, Item_Library_Code: library, Catalog_Title: `Title ${i}`, Item_Created_Date: '01/02/2024'
 }));
 
 test('a library file naming a library the table does not hold is refused before anything is truncated', async () => {
@@ -237,7 +237,7 @@ test('a library file naming a library the table does not hold is refused before 
 
   // The real case: every library of the table is present, plus others.
   const superset = fakePool({ counts: [10], libraries: ['Broadmeadows Library', 'Sunbury Library'] });
-  const records = [...libraryRecords(6, 'Sunbury Library'), ...libraryRecords(3, 'Broadmeadows Library'), ...libraryRecords(1, 'Tullamarine Library')];
+  const records = [...libraryRecords(6, 'Sunbury Library'), ...libraryRecords(3, 'Broadmeadows Library', 6), ...libraryRecords(1, 'Tullamarine Library', 9)];
   await assert.rejects(
     loadDataset(superset.pool, 'library', records, { tables: TABLES }),
     (error) => error.code === 'unknown-libraries' && error.details.unknownLibraries.join() === 'Tullamarine Library'
@@ -276,7 +276,7 @@ test('checkDataset reports a passing library file with barcode notes, using only
   assert.equal(report.wouldLoad, true);
   assert.equal(report.rejection, null);
   assert.equal(report.previousCount, 10);
-  assert.deepEqual(report.barcodes, { inFile: 10, sharedWithTable: 8, spacedInFile: 4, spacedInTable: 0 });
+  assert.deepEqual(report.barcodes, { inFile: 10, sharedWithTable: 8, spacedInFile: 4, spacedInTable: 0, duplicatesInFile: 0 });
   assert.match(report.notes.join('; '), /8 of the table's 10 items are in the file/);
   assert.match(report.notes.join('; '), /4 barcodes in the file have surrounding spaces/);
   assert.equal(db.queries.every((q) => /^\s*SELECT/i.test(q.sql)), true);
@@ -296,4 +296,42 @@ test('checkDataset reports the rejection a load would raise, and warns about spa
   const few = await checkDataset(small.pool, 'isbn', isbnRecords(10), { tables: TABLES });
   assert.equal(few.rejection.code, 'too-few-rows');
   assert.deepEqual(few.notes, []);
+});
+
+test('repeated barcodes are dropped, keeping the copy written without stray spaces', async () => {
+  const { dedupeLibraryRecords } = require('../lib/dataset-uploads');
+  const records = [
+    { Item_Barcode: ' 3041473681', Catalog_Title: 'spaced copy', Item_Library_Code: 'A' },
+    { Item_Barcode: '111', Catalog_Title: 'first 111', Item_Library_Code: 'A' },
+    { Item_Barcode: '3041473681', Catalog_Title: 'clean copy', Item_Library_Code: 'A' },
+    { Item_Barcode: '111', Catalog_Title: 'second 111', Item_Library_Code: 'A' },
+    { Item_Barcode: '', Catalog_Title: 'no barcode', Item_Library_Code: 'A' }
+  ];
+  const { rows, duplicates } = dedupeLibraryRecords(records);
+  assert.equal(duplicates, 2);
+  assert.deepEqual(rows.map((r) => r.Catalog_Title), ['clean copy', 'first 111', 'no barcode']);
+  assert.equal(records.length, 5);
+
+  const db = fakePool({ counts: [0] });
+  const result = await loadDataset(db.pool, 'library', records, { tables: TABLES });
+  assert.equal(result.inserted, 3);
+  assert.equal(result.skipped, 2);
+  const insert = db.queries.find((q) => q.sql.includes('INSERT INTO bookdatadev'));
+  assert.deepEqual(insert.params[1], ['3041473681', '111', 'UNKNOWN']);
+
+  let reported = 0;
+  const direct = fakePool();
+  const client = await direct.pool.connect();
+  assert.equal(await insertLibraryRecords(client, 'bookdatadev', records, { onDuplicates: (n) => { reported = n; } }), 3);
+  assert.equal(reported, 2);
+});
+
+test('a load is refused as busy when another load of the table holds the lock', async () => {
+  const db = fakePool({ counts: [10] });
+  const inner = await db.pool.connect();
+  const original = inner.query;
+  inner.query = async (sql, params) => (sql.includes('pg_try_advisory_xact_lock') ? { rows: [{ locked: false }] } : original(sql, params));
+  await assert.rejects(loadDataset(db.pool, 'isbn', isbnRecords(10), { tables: TABLES }), (error) => error.code === 'dataset-busy');
+  assert.equal(db.ran('TRUNCATE'), false);
+  assert.equal(db.ran('ROLLBACK'), true);
 });

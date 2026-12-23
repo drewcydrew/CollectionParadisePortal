@@ -57,12 +57,13 @@ function fakeMail(messages) {
 }
 
 // Fake database: remembers ingest log rows and answers the queries the ingest makes.
-function fakeDb({ tableCount = 0, locked = true, logRows = [] } = {}) {
+function fakeDb({ tableCount = 0, locked = true, tableBusy = false, logRows = [] } = {}) {
   const queries = [];
   const log = [...logRows];
   const query = async (sql, params = []) => {
     queries.push({ sql, params });
-    if (sql.includes('pg_try_advisory_lock')) return { rows: [{ locked }] };
+    if (sql.includes('INSERT INTO dataset_ingest_lock')) return { rows: locked ? [{ holder: params[1] }] : [] };
+    if (sql.includes('pg_try_advisory_xact_lock')) return { rows: [{ locked: !tableBusy }] };
     if (sql.includes('INSERT INTO dataset_ingest_log')) {
       log.push({ internet_message_id: params[1], file_name: params[5], file_sha256: params[6], dataset_kind: params[7], status: params[8], detail: params[9], rows_loaded: params[10] });
       return { rows: [] };
@@ -401,4 +402,27 @@ test('an email already handled is not processed again if it is still in the inbo
   const second = await again.ingest.pollOnce();
   assert.equal(second.alreadyHandled, 0);
   assert.equal(second.messages[0].results[0].status, 'loaded');
+});
+
+test('the polling lease is taken before the mailbox is read and given back afterwards', async () => {
+  const { ingest, db } = build({ messages: [message()] });
+  await ingest.pollOnce();
+  const taken = db.queries.findIndex((q) => q.sql.includes('INSERT INTO dataset_ingest_lock'));
+  const released = db.queries.findIndex((q) => q.sql.includes('DELETE FROM dataset_ingest_lock'));
+  assert.ok(taken >= 0 && released > taken);
+  assert.equal(db.queries[taken].params[0], 'ingest:ingest@example.org');
+  assert.equal(db.queries[released].params[1], db.queries[taken].params[1]);
+  assert.equal(db.ran('pg_try_advisory_lock('), false);
+});
+
+test('a table being loaded by someone else defers the email without counting an attempt', async () => {
+  const db = fakeDb({ tableBusy: true });
+  const { ingest, mail } = build({ messages: [message()], db });
+  const run = await ingest.pollOnce();
+  assert.equal(run.messages[0].results[0].status, 'deferred');
+  assert.equal(run.messages[0].willRetry, true);
+  assert.equal(db.ran('TRUNCATE'), false);
+  assert.deepEqual(db.log, []);
+  assert.deepEqual(mail.calls.moved, []);
+  assert.deepEqual(mail.calls.sent, []);
 });
