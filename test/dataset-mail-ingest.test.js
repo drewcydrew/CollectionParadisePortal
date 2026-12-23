@@ -40,7 +40,10 @@ function fakeMail(messages) {
   const calls = { moved: [], sent: [], listedFor: [] };
   return {
     calls,
-    listUnreadFrom: async (sender, options = {}) => { calls.listedFor.push(sender); calls.since = options.since; return messages; },
+    listFrom: async (sender, options = {}) => {
+      calls.listedFor.push(sender); calls.since = options.since; calls.unreadOnly = options.unreadOnly;
+      return messages;
+    },
     getHeaders: async (id) => messages.find((m) => m.id === id).headers,
     listAttachments: async (id) => messages.find((m) => m.id === id).attachments,
     downloadAttachment: async (id, attachmentId) => {
@@ -63,6 +66,10 @@ function fakeDb({ tableCount = 0, locked = true, logRows = [] } = {}) {
     if (sql.includes('INSERT INTO dataset_ingest_log')) {
       log.push({ internet_message_id: params[1], file_name: params[5], file_sha256: params[6], dataset_kind: params[7], status: params[8], detail: params[9], rows_loaded: params[10] });
       return { rows: [] };
+    }
+    if (sql.includes('SELECT DISTINCT internet_message_id')) {
+      const done = log.filter((row) => params[1].includes(row.internet_message_id) && row.status !== 'error');
+      return { rows: [...new Set(done.map((row) => row.internet_message_id))].map((id) => ({ internet_message_id: id })) };
     }
     if (sql.includes('FROM dataset_ingest_log WHERE file_sha256')) {
       const hit = log.find((row) => row.file_sha256 === params[0] && row.status === 'loaded');
@@ -280,7 +287,8 @@ test('dry run says when a real load would be rejected or skipped, still changing
   const first = build({ messages: [message()] });
   await first.ingest.pollOnce();
   const again = createDatasetMailIngest({
-    pool: first.db.pool, tables: TABLES, cache: null, mail: fakeMail([message()]), config: config(), logger: quiet, now: NOW
+    pool: first.db.pool, tables: TABLES, cache: null, config: config(), logger: quiet, now: NOW,
+    mail: fakeMail([message({ id: 'm2', internetMessageId: '<m2@example.org>' })])
   });
   const skipped = (await again.pollOnce({ dryRun: true })).messages[0].results[0];
   assert.equal(skipped.wouldLoad, false);
@@ -316,6 +324,8 @@ test('emails older than the age limit are left alone', async () => {
   const unlimited = build({ messages: [old], overrides: { maxAgeDays: 0 } });
   const all = await unlimited.ingest.pollOnce();
   assert.equal(unlimited.mail.calls.since, undefined);
+  assert.equal(unlimited.mail.calls.unreadOnly, true);
+  assert.equal(mail.calls.unreadOnly, undefined);
   assert.equal(all.messages[0].results[0].status, 'loaded');
   assert.equal(readIngestConfig({ INGEST_MAX_AGE_DAYS: '7' }).maxAgeDays, 7);
   assert.equal(readIngestConfig({ INGEST_MAX_AGE_DAYS: 'x' }).maxAgeDays, 3);
@@ -356,4 +366,20 @@ test('a rejection names the columns or attachments that were found', async () =>
   const zipped = message({ attachments: [{ id: 'a1', name: 'report.zip', isInline: false, content: Buffer.from('x') }] });
   const none = (await build({ messages: [zipped] }).ingest.pollOnce()).messages[0].results[0];
   assert.match(none.detail, /No csv, xlsx, xls attachment found\. Attachments: report\.zip\./);
+});
+
+test('an email already handled is not processed again if it is still in the inbox', async () => {
+  const db = fakeDb({ logRows: [{ internet_message_id: '<m1@example.org>', file_sha256: 'x', status: 'rejected' }] });
+  const { ingest, mail } = build({ messages: [message()], db });
+  const run = await ingest.pollOnce();
+  assert.equal(run.alreadyHandled, 1);
+  assert.deepEqual(run.messages, []);
+  assert.equal(db.ran('TRUNCATE'), false);
+  assert.deepEqual(mail.calls.sent, []);
+
+  const retried = fakeDb({ logRows: [{ internet_message_id: '<m1@example.org>', status: 'error' }] });
+  const again = build({ messages: [message()], db: retried });
+  const second = await again.ingest.pollOnce();
+  assert.equal(second.alreadyHandled, 0);
+  assert.equal(second.messages[0].results[0].status, 'loaded');
 });
