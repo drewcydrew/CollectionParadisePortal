@@ -335,3 +335,20 @@ test('a load is refused as busy when another load of the table holds the lock', 
   assert.equal(db.ran('TRUNCATE'), false);
   assert.equal(db.ran('ROLLBACK'), true);
 });
+
+test('a barcode repeated in a later chunk of the same upload is dropped', async () => {
+  const db = fakePool();
+  const client = await db.pool.connect();
+  const seenBarcodes = new Set();
+  const first = [{ Item_Barcode: ' 3041473681', Item_Library_Code: 'A' }, { Item_Barcode: '111', Item_Library_Code: 'A' }];
+  const later = [{ Item_Barcode: '222', Item_Library_Code: 'A' }, { Item_Barcode: '3041473681', Item_Library_Code: 'A' }];
+
+  assert.equal(await insertLibraryRecords(client, 'bookdatadev', first, { seenBarcodes }), 2);
+  let dropped = 0;
+  assert.equal(await insertLibraryRecords(client, 'bookdatadev', later, { seenBarcodes, onDuplicates: (n) => { dropped = n; } }), 1);
+  assert.equal(dropped, 1);
+
+  const inserts = db.queries.filter((q) => q.sql.includes('INSERT INTO bookdatadev'));
+  assert.deepEqual(inserts.map((q) => q.params[1]), [['3041473681', '111'], ['222']]);
+  assert.deepEqual([...seenBarcodes].sort(), ['111', '222', '3041473681']);
+});

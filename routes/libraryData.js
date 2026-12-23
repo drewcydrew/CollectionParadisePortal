@@ -256,6 +256,9 @@ router.post('/upload-csv', async (req, res) => {
         
         // Begin transaction
         await router.uploadClient.query('BEGIN');
+        // Barcodes inserted so far in this upload: a barcode repeated in a
+        // later chunk would break the table's unique barcode rule.
+        router.uploadSeenBarcodes = new Set();
         
         // Clear existing table only on first chunk
         if (isFirstChunk) {
@@ -266,6 +269,10 @@ router.post('/upload-csv', async (req, res) => {
       }
       
       const insertedCount = await insertLibraryRecords(router.uploadClient, TABLES.SEARCHTABLE, records, {
+        seenBarcodes: router.uploadSeenBarcodes || (router.uploadSeenBarcodes = new Set()),
+        onDuplicates: (count) => {
+          console.log(`Skipped ${count} row(s) repeating a barcode already in this upload`);
+        },
         onBatch: ({ inserted, batchNumber, batchCount }) => {
           console.log(`Batch ${batchNumber}/${batchCount} completed. Total inserted: ${inserted}`);
         }
