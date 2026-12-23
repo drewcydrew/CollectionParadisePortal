@@ -10,6 +10,7 @@ const TABLES = { SEARCHTABLE: 'bookdatadev', ISBNTABLE: 'isbndata' };
 const INTERNAL = [{ name: 'X-MS-Exchange-Organization-AuthAs', value: 'Internal' }];
 const ISBN_CSV = Buffer.from('Bib_Marc_ISBN,Item_Barcode,Catalog_Flex_Id\n9780007441556,30001,a1\n9780007441557,30002,a2\n');
 const quiet = { log() {}, warn() {}, error() {} };
+const NOW = () => new Date('2026-12-23T02:00:00Z');
 
 function config(overrides = {}) {
   return {
@@ -39,7 +40,7 @@ function fakeMail(messages) {
   const calls = { moved: [], sent: [], listedFor: [] };
   return {
     calls,
-    listUnreadFrom: async (sender) => { calls.listedFor.push(sender); return messages; },
+    listUnreadFrom: async (sender, options = {}) => { calls.listedFor.push(sender); calls.since = options.since; return messages; },
     getHeaders: async (id) => messages.find((m) => m.id === id).headers,
     listAttachments: async (id) => messages.find((m) => m.id === id).attachments,
     downloadAttachment: async (id, attachmentId) => {
@@ -80,7 +81,7 @@ function fakeDb({ tableCount = 0, locked = true, logRows = [] } = {}) {
 function build({ messages, db = fakeDb(), overrides = {}, startLibraryPipeline } = {}) {
   const mail = fakeMail(messages);
   const ingest = createDatasetMailIngest({
-    pool: db.pool, tables: TABLES, cache: null, mail, config: config(overrides), startLibraryPipeline, logger: quiet
+    pool: db.pool, tables: TABLES, cache: null, mail, config: config(overrides), startLibraryPipeline, logger: quiet, now: NOW
   });
   return { ingest, mail, db };
 }
@@ -279,7 +280,7 @@ test('dry run says when a real load would be rejected or skipped, still changing
   const first = build({ messages: [message()] });
   await first.ingest.pollOnce();
   const again = createDatasetMailIngest({
-    pool: first.db.pool, tables: TABLES, cache: null, mail: fakeMail([message()]), config: config(), logger: quiet
+    pool: first.db.pool, tables: TABLES, cache: null, mail: fakeMail([message()]), config: config(), logger: quiet, now: NOW
   });
   const skipped = (await again.pollOnce({ dryRun: true })).messages[0].results[0];
   assert.equal(skipped.wouldLoad, false);
@@ -288,14 +289,71 @@ test('dry run says when a real load would be rejected or skipped, still changing
 
 test('dry run still reports the file when the database cannot be asked', async () => {
   const mail = fakeMail([message()]);
-  const noDb = createDatasetMailIngest({ pool: null, tables: TABLES, cache: null, mail, config: config(), logger: quiet });
+  const noDb = createDatasetMailIngest({ pool: null, tables: TABLES, cache: null, mail, config: config(), logger: quiet, now: NOW });
   const withoutDb = (await noDb.pollOnce({ dryRun: true })).messages[0].results[0];
   assert.equal(withoutDb.status, 'dry-run');
   assert.equal(withoutDb.wouldLoad, null);
 
   const broken = { query: async () => { throw new Error('connection refused'); }, connect: async () => { throw new Error('connection refused'); } };
-  const down = createDatasetMailIngest({ pool: broken, tables: TABLES, cache: null, mail, config: config(), logger: quiet });
+  const down = createDatasetMailIngest({ pool: broken, tables: TABLES, cache: null, mail, config: config(), logger: quiet, now: NOW });
   const result = (await down.pollOnce({ dryRun: true })).messages[0].results[0];
   assert.equal(result.wouldLoad, null);
   assert.match(result.detail, /could not be run: connection refused/);
+});
+
+test('emails older than the age limit are left alone', async () => {
+  const old = message({ id: 'old', internetMessageId: '<old@example.org>', receivedDateTime: '2025-10-01T21:31:07Z' });
+  const { ingest, mail, db } = build({ messages: [old] });
+  const run = await ingest.pollOnce();
+
+  assert.equal(mail.calls.since, '2026-12-20T02:00:00.000Z');
+  assert.equal(run.ignoringOlderThan, '2026-12-20T02:00:00.000Z');
+  assert.deepEqual(run.messages, []);
+  assert.equal(db.ran('TRUNCATE'), false);
+  assert.deepEqual(mail.calls.moved, []);
+  assert.deepEqual(mail.calls.sent, []);
+
+  const unlimited = build({ messages: [old], overrides: { maxAgeDays: 0 } });
+  const all = await unlimited.ingest.pollOnce();
+  assert.equal(unlimited.mail.calls.since, undefined);
+  assert.equal(all.messages[0].results[0].status, 'loaded');
+  assert.equal(readIngestConfig({ INGEST_MAX_AGE_DAYS: '7' }).maxAgeDays, 7);
+  assert.equal(readIngestConfig({ INGEST_MAX_AGE_DAYS: 'x' }).maxAgeDays, 3);
+});
+
+test('when several files for one table are waiting, only the newest is loaded', async () => {
+  const csv = (isbn) => Buffer.from(`Bib_Marc_ISBN,Item_Barcode,Catalog_Flex_Id\n${isbn},30001,a1\n`);
+  const older = message({ id: 'older', internetMessageId: '<older@example.org>', receivedDateTime: '2026-12-22T01:00:00Z',
+    attachments: [{ id: 'a1', name: 'weekly_isbn.csv', isInline: false, content: csv('9780000000001') }] });
+  const newer = message({ id: 'newer', internetMessageId: '<newer@example.org>', receivedDateTime: '2026-12-23T01:00:00Z',
+    attachments: [{ id: 'a1', name: 'weekly_isbn.csv', isInline: false, content: csv('9780000000002') }] });
+  const { ingest, mail, db } = build({ messages: [older, newer] });
+  const run = await ingest.pollOnce();
+
+  assert.deepEqual(run.messages.map((m) => [m.subject && m.receivedAt, m.results[0].status]), [
+    ['2026-12-23T01:00:00Z', 'loaded'],
+    ['2026-12-22T01:00:00Z', 'superseded']
+  ]);
+  assert.equal(db.queries.filter((q) => q.sql.includes('TRUNCATE')).length, 1);
+  assert.match(run.messages[1].results[0].detail, /a newer isbn file, received 2026-12-23T01:00:00Z, was used instead/);
+  assert.deepEqual(mail.calls.moved.map((m) => m.folder), ['Ingest Processed', 'Ingest Processed']);
+});
+
+test('an older file is still loaded when the newer one is rejected', async () => {
+  const good = message({ id: 'good', internetMessageId: '<good@example.org>', receivedDateTime: '2026-12-22T01:00:00Z' });
+  const bad = message({ id: 'bad', internetMessageId: '<bad@example.org>', receivedDateTime: '2026-12-23T01:00:00Z',
+    attachments: [{ id: 'a1', name: 'weekly_isbn.csv', isInline: false, content: Buffer.from('Bib_Marc_ISBN,Item_Barcode,Catalog_Flex_Id\n,,\n') }] });
+  const { ingest } = build({ messages: [good, bad] });
+  const run = await ingest.pollOnce();
+  assert.deepEqual(run.messages.map((m) => m.results[0].status), ['rejected', 'loaded']);
+});
+
+test('a rejection names the columns or attachments that were found', async () => {
+  const odd = message({ attachments: [{ id: 'a1', name: 'report.csv', isInline: false, content: Buffer.from('Title,ISBN13,Copies\nA,1,2\n') }] });
+  const columns = (await build({ messages: [odd] }).ingest.pollOnce()).messages[0].results[0];
+  assert.match(columns.detail, /Columns found: Title, ISBN13, Copies\./);
+
+  const zipped = message({ attachments: [{ id: 'a1', name: 'report.zip', isInline: false, content: Buffer.from('x') }] });
+  const none = (await build({ messages: [zipped] }).ingest.pollOnce()).messages[0].results[0];
+  assert.match(none.detail, /No csv, xlsx, xls attachment found\. Attachments: report\.zip\./);
 });
