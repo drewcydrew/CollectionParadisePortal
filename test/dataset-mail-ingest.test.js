@@ -57,11 +57,13 @@ function fakeMail(messages) {
 }
 
 // Fake database: remembers ingest log rows and answers the queries the ingest makes.
-function fakeDb({ tableCount = 0, locked = true, tableBusy = false, logRows = [] } = {}) {
+function fakeDb({ tableCount = 0, locked = true, tableBusy = false, logRows = [], classification = null } = {}) {
   const queries = [];
   const log = [...logRows];
   const query = async (sql, params = []) => {
     queries.push({ sql, params });
+    if (sql.includes('AS loaded_at')) return { rows: classification ? [classification] : [] };
+    if (sql.includes('INSERT INTO dataset_ingest_lock') && String(params[0]).startsWith('classification')) return { rows: [] };
     if (sql.includes('INSERT INTO dataset_ingest_lock')) return { rows: locked ? [{ holder: params[1] }] : [] };
     if (sql.includes('pg_try_advisory_xact_lock')) return { rows: [{ locked: !tableBusy }] };
     if (sql.includes('INSERT INTO dataset_ingest_log')) {
@@ -425,4 +427,54 @@ test('a table being loaded by someone else defers the email without counting an 
   assert.deepEqual(db.log, []);
   assert.deepEqual(mail.calls.moved, []);
   assert.deepEqual(mail.calls.sent, []);
+});
+
+test('a classification cut short is restarted at the next check, a limited number of times', async () => {
+  const pending = { loaded_at: '2026-12-23T21:06:08.763Z', classified_at: '2026-12-23T10:00:00Z', beat_live: null, restarts: null };
+  const make = (classification, running = false) => {
+    const db = fakeDb({ classification });
+    const mail = fakeMail([]);
+    let started = 0;
+    const ingest = createDatasetMailIngest({
+      pool: db.pool, tables: TABLES, cache: null, mail, config: config(), logger: quiet, now: NOW,
+      startLibraryPipeline: async () => { started += 1; return 'lib-update-2'; },
+      pipelineIsRunning: () => running
+    });
+    return { ingest, db, mail, started: () => started };
+  };
+
+  const interrupted = make(pending);
+  const run = await interrupted.ingest.pollOnce();
+  assert.deepEqual(run.pipeline, { started: true, jobId: 'lib-update-2', restarted: true });
+  assert.equal(interrupted.started(), 1);
+  const counter = interrupted.db.queries.find((q) => q.params && q.params[0] === 'classification-restarts:ingest@example.org');
+  assert.equal(counter.params[1], '2026-12-23T21:06:08.763Z|1');
+  assert.equal(interrupted.db.queries.some((q) => q.params && q.params[0] === 'classification:ingest@example.org'), true);
+  assert.deepEqual(interrupted.mail.calls.sent, []);
+
+  const cases = {
+    'already classified': { ...pending, classified_at: '2026-12-23T21:30:00Z' },
+    'another instance is running it': { ...pending, beat_live: true },
+    'restarted three times already': { ...pending, restarts: '2026-12-23T21:06:08.763Z|3' },
+    'no emailed library load': { ...pending, loaded_at: null }
+  };
+  for (const [name, state] of Object.entries(cases)) {
+    const quietCase = make(state);
+    assert.equal((await quietCase.ingest.pollOnce()).pipeline, null, name);
+    assert.equal(quietCase.started(), 0, name);
+  }
+
+  const runningHere = make(pending, true);
+  assert.equal((await runningHere.ingest.pollOnce()).pipeline, null);
+  assert.equal(runningHere.started(), 0);
+
+  const olderCount = make({ ...pending, restarts: '2026-12-20T00:00:00.000Z|3' });
+  assert.equal((await olderCount.ingest.pollOnce()).pipeline.restarted, true);
+
+  const neverClassified = make({ ...pending, classified_at: null });
+  assert.equal((await neverClassified.ingest.pollOnce()).pipeline.restarted, true);
+
+  const dry = make(pending);
+  assert.equal((await dry.ingest.pollOnce({ dryRun: true })).pipeline, null);
+  assert.equal(dry.started(), 0);
 });

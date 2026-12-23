@@ -967,6 +967,7 @@ if (ingestConfig.enabled && ingestConfig.mailbox) {
       cache,
       config: ingestConfig,
       mail: createGraphMailClient({ mailbox: ingestConfig.mailbox }),
+      pipelineIsRunning: () => updateLibraryDataRoutes.hasRunningJob(),
       // A library load is followed by the same classification pipeline the upload page runs.
       startLibraryPipeline: async () => {
         const response = await fetch(`http://127.0.0.1:${PORT}/api/update-library-data/run-classifications`, {

@@ -843,5 +843,8 @@ module.exports = function (pool, TABLES, cache, options = {}) {
     }
   });
 
+  // For the emailed-dataset ingest: is a pipeline job running on this instance right now?
+  router.hasRunningJob = () => Object.values(jobs).some((job) => job && job.status === 'running');
+
   return router;
 };
