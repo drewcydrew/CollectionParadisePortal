@@ -437,6 +437,7 @@ function isAdminOnlyMutation(req) {
     '/api/library',
     '/api/headless',
     '/api/update-library-data',
+    '/api/dataset-ingest',
     '/api/bisac',
     '/api/geographic',
     '/api/dei',
@@ -953,6 +954,38 @@ app.use('/api/headless', headlessUpdateRoutes);
 const updateLibraryDataRoutes = require('./routes/update-library-data')(pool, TABLES, cache, { internalToken: INTERNAL_PIPELINE_TOKEN });
 app.use('/api/update-library-data', updateLibraryDataRoutes);
 
+// Emailed dataset ingest: updates the LMS tables from files sent to this deployment's mailbox
+const { readIngestConfig, createDatasetMailIngest } = require('./lib/dataset-mail-ingest');
+const { createGraphMailClient } = require('./lib/graph-mail');
+const ingestConfig = readIngestConfig();
+let datasetMailIngest = null;
+if (ingestConfig.enabled && ingestConfig.mailbox) {
+  try {
+    datasetMailIngest = createDatasetMailIngest({
+      pool,
+      tables: TABLES,
+      cache,
+      config: ingestConfig,
+      mail: createGraphMailClient({ mailbox: ingestConfig.mailbox }),
+      // A library load is followed by the same classification pipeline the upload page runs.
+      startLibraryPipeline: async () => {
+        const response = await fetch(`http://127.0.0.1:${PORT}/api/update-library-data/run-classifications`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-internal-pipeline-token': INTERNAL_PIPELINE_TOKEN }
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.jobId) {
+          throw new Error(payload.error || `pipeline start returned ${response.status}`);
+        }
+        return payload.jobId;
+      }
+    });
+  } catch (error) {
+    console.error('[dataset-ingest] not started:', error.message);
+  }
+}
+app.use('/api/dataset-ingest', require('./routes/dataset-ingest')(datasetMailIngest));
+
 const libraryCollectionCapacityRoutes = require('./routes/library-collection-capacity')(pool, TABLES, cache);
 app.use('/api/library-collection-capacity', libraryCollectionCapacityRoutes);
 
@@ -974,6 +1007,9 @@ app.post('/isbndataupdate', (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  if (datasetMailIngest) {
+    datasetMailIngest.start();
+  }
 });
 
 module.exports = app;

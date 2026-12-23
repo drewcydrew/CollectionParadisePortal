@@ -3,6 +3,12 @@ const router = express.Router();
 
 module.exports = function(pool, TABLES, cache) {
   const { randomUUID } = require('crypto');
+  const {
+    ensureDatasetMetadataTable: ensureIsbnMetadataTable,
+    writeDatasetMetadata,
+    normalizeIsbnRecord,
+    insertIsbnRecords
+  } = require('../lib/dataset-uploads');
   const ISBN_METADATA_TABLE = 'dataset_sync_metadata';
   const ISBN_METADATA_KEY = 'isbns';
   const ISBN_UPLOAD_SESSION_TTL_MS = 15 * 60 * 1000;
@@ -43,18 +49,6 @@ module.exports = function(pool, TABLES, cache) {
     };
   };
 
-  async function ensureIsbnMetadataTable(clientOrPool) {
-    await clientOrPool.query(`
-      CREATE TABLE IF NOT EXISTS ${ISBN_METADATA_TABLE} (
-        dataset_key TEXT PRIMARY KEY,
-        last_updated TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        uploaded_by TEXT,
-        record_count INTEGER NOT NULL DEFAULT 0,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `);
-  }
-
   function clearIsbnLookupCache() {
     try {
       const keys = cache.keys().filter((key) => key.startsWith('isbn_'));
@@ -64,54 +58,6 @@ module.exports = function(pool, TABLES, cache) {
     } catch (error) {
       console.error('Failed clearing isbn cache keys:', error);
     }
-  }
-
-  function normalizeFieldName(field) {
-    return String(field || '')
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '');
-  }
-
-  function sanitizeIsbnField(value, maxLength = 255) {
-    return String(value || '').trim().substring(0, maxLength);
-  }
-
-  function normalizeIsbnRecord(record) {
-    if (!record || typeof record !== 'object') {
-      return null;
-    }
-
-    const keys = Object.keys(record);
-    const barcodeKey = keys.find((key) => {
-      const normalized = normalizeFieldName(key);
-      return normalized === 'item_barcode' || normalized === 'barcode' || normalized.includes('barcode');
-    });
-
-    const isbnKey = keys.find((key) => {
-      const normalized = normalizeFieldName(key);
-      return normalized === 'bib_marc_isbn' || normalized === 'isbn' || normalized.includes('isbn');
-    });
-
-    const flexKey = keys.find((key) => {
-      const normalized = normalizeFieldName(key);
-      return normalized === 'catalog_flex_id' || normalized.includes('flex');
-    });
-
-    const item_barcode = sanitizeIsbnField(barcodeKey ? record[barcodeKey] : '');
-    const bib_marc_isbn = sanitizeIsbnField(isbnKey ? record[isbnKey] : '');
-    const catalog_flex_id = sanitizeIsbnField(flexKey ? record[flexKey] : '');
-
-    if (!item_barcode && !bib_marc_isbn && !catalog_flex_id) {
-      return null;
-    }
-
-    return {
-      item_barcode,
-      bib_marc_isbn,
-      catalog_flex_id
-    };
   }
 
   async function clearIsbnUploadSession(uploadSessionId, rollbackFirst = false) {
@@ -794,44 +740,14 @@ router.post('/upload-csv', async (req, res) => {
       client = session.client;
     }
 
-    const batchSize = 500;
-    let insertedCount = 0;
-
-    for (let index = 0; index < normalizedRecords.length; index += batchSize) {
-      const batch = normalizedRecords.slice(index, index + batchSize);
-      const isbns = batch.map((row) => row.bib_marc_isbn);
-      const barcodes = batch.map((row) => row.item_barcode);
-      const flexIds = batch.map((row) => row.catalog_flex_id);
-
-      await client.query(
-        `
-          INSERT INTO ${TABLES.ISBNTABLE} (bib_marc_isbn, item_barcode, catalog_flex_id)
-          SELECT * FROM UNNEST ($1::text[], $2::text[], $3::text[])
-        `,
-        [isbns, barcodes, flexIds]
-      );
-
-      insertedCount += batch.length;
-    }
+    const insertedCount = await insertIsbnRecords(client, TABLES.ISBNTABLE, normalizedRecords);
 
     session.lastChunkIndex = normalizedChunkIndex;
     session.totalRecordsProcessed += insertedCount;
     session.lastActivityAt = Date.now();
 
     if (isLastChunk) {
-      await client.query(
-        `
-          INSERT INTO ${ISBN_METADATA_TABLE} (dataset_key, last_updated, uploaded_by, record_count, updated_at)
-          VALUES ($1, NOW(), $2, $3, NOW())
-          ON CONFLICT (dataset_key)
-          DO UPDATE SET
-            last_updated = EXCLUDED.last_updated,
-            uploaded_by = EXCLUDED.uploaded_by,
-            record_count = EXCLUDED.record_count,
-            updated_at = EXCLUDED.updated_at
-        `,
-        [ISBN_METADATA_KEY, session.uploadedBy, session.totalRecordsProcessed]
-      );
+      await writeDatasetMetadata(client, ISBN_METADATA_KEY, session.uploadedBy, session.totalRecordsProcessed);
 
       await client.query('COMMIT');
       clearIsbnLookupCache();

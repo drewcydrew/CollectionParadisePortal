@@ -1,6 +1,13 @@
 const express = require('express');
 const router = express.Router();
 
+const {
+  LIBRARY_REQUIRED_FIELDS,
+  normalizeLibraryHeaderName,
+  canonicalLibraryHeaderName,
+  insertLibraryRecords
+} = require('../lib/dataset-uploads');
+
 // In-memory pipeline job store (sufficient for a single-server deployment)
 const jobs = {};
 const quantityJobs = {};
@@ -164,45 +171,6 @@ module.exports = function (pool, TABLES, cache, options = {}) {
     return result;
   }
 
-  function normalizeLibraryHeaderName(header) {
-    return String(header || '')
-      .replace(/^['"]|['"]$/g, '')
-      .trim()
-      .replace(/[^a-zA-Z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '')
-      .toLowerCase();
-  }
-
-  function canonicalLibraryHeaderName(header) {
-    const normalized = normalizeLibraryHeaderName(header);
-    const mapping = {
-      item_library_code: 'Item_Library_Code',
-      item_barcode: 'Item_Barcode',
-      item_call_number: 'Item_Call_Number',
-      item_collection: 'Item_Collection',
-      item_type: 'Item_Type',
-      item_status: 'Item_Status',
-      catalog_title: 'Catalog_Title',
-      catalog_author: 'Catalog_Author',
-      item_category1: 'Item_Category1',
-      item_category2: 'Item_Category2',
-      item_category3: 'Item_Category3',
-      item_category4: 'Item_Category4',
-      item_category5: 'Item_Category5',
-      item_created_date: 'Item_Created_Date',
-      item_last_activity_date: 'Item_Last_Activity_Date',
-      item_legacy_total_charges: 'Item_Legacy_Total_Charges',
-      item_price: 'Item_Price',
-      time_frame: 'Time_Frame',
-      average_annual_turnover: 'Average_Annual_Turnover',
-      bisac: 'Bisac',
-      geography: 'Geography',
-      library_quantity: 'Library_Quantity'
-    };
-
-    return mapping[normalized] || header;
-  }
-
   function parseLibraryCSV(csvContent) {
     const lines = csvContent
       .replace(/\r\n/g, '\n').replace(/\r/g, '\n')
@@ -225,13 +193,7 @@ module.exports = function (pool, TABLES, cache, options = {}) {
       headers = parseCSVLine(lines[0]).map(v => v.replace(/^["']|["']$/g, '').trim());
     }
 
-    const requiredFields = [
-      'Item_Library_Code', 'Item_Barcode', 'Item_Call_Number',
-      'Item_Collection', 'Item_Type', 'Item_Status',
-      'Item_Category1', 'Item_Category2', 'Item_Category3',
-      'Item_Category4', 'Item_Category5', 'Item_Created_Date',
-      'Item_Last_Activity_Date', 'Item_Legacy_Total_Charges',
-    ];
+    const requiredFields = LIBRARY_REQUIRED_FIELDS;
     const normalizedHeaders = headers.map(canonicalLibraryHeaderName);
     const missing = requiredFields.filter(f => !normalizedHeaders.includes(f));
     if (missing.length > 0) {
@@ -256,100 +218,18 @@ module.exports = function (pool, TABLES, cache, options = {}) {
   }
 
   // ── Database upload ──────────────────────────────────────────────────────
-  function parseDate(dateStr) {
-    if (!dateStr) return null;
-
-    const trimmed = String(dateStr).trim();
-    if (!trimmed) return null;
-
-    const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s].+)?$/i.exec(trimmed);
-    if (iso) {
-      const d = new Date(trimmed);
-      if (!isNaN(d)) return d;
-    }
-
-    const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
-    if (dmy) {
-      const day = parseInt(dmy[1], 10);
-      const month = parseInt(dmy[2], 10);
-      const year = parseInt(dmy[3], 10);
-      const d = new Date(year, month - 1, day);
-      if (d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day) return d;
-    }
-
-    return null;
-  }
-
   async function uploadRecords(records, job) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       await client.query(`TRUNCATE TABLE ${TABLES.SEARCHTABLE}`);
 
-      const BATCH = 200;
-      let inserted = 0;
-
-      for (let i = 0; i < records.length; i += BATCH) {
-        const batch = records.slice(i, i + BATCH);
-        const libraryCodes = [], barcodes = [], callNumbers = [], collections = [];
-        const types = [], statuses = [], titles = [], authors = [];
-        const cat1 = [], cat2 = [], cat3 = [], cat4 = [], cat5 = [];
-        const createdDates = [], lastActivityDates = [];
-        const totalCharges = [], costs = [], timeFrames = [], annualTurnovers = [], libraryQuantities = [];
-
-        for (const r of batch) {
-          const fmtDate = d => { const p = parseDate(d); return p ? p.toISOString().split('T')[0] : null; };
-          const charges = parseInt(r.Item_Legacy_Total_Charges) || 0;
-          const cost = parseFloat(r.Item_Price) || 0;
-          const createdDate = parseDate(r.Item_Created_Date);
-          const tf = createdDate ? Math.max(0, Math.floor((Date.now() - createdDate.getTime()) / 86400000)) : 0;
-          const aat = tf > 0 ? Math.round((charges / tf) * 365 * 100) / 100 : 0;
-
-          libraryCodes.push(r.Item_Library_Code  || 'UNKNOWN');
-          barcodes.push(r.Item_Barcode           || 'UNKNOWN');
-          callNumbers.push(r.Item_Call_Number    || 'UNKNOWN');
-          collections.push(r.Item_Collection     || 'UNKNOWN');
-          types.push(r.Item_Type                 || 'UNKNOWN');
-          statuses.push(r.Item_Status            || 'UNKNOWN');
-          titles.push(r.Catalog_Title            || null);
-          authors.push(r.Catalog_Author          || null);
-          cat1.push(r.Item_Category1             || 'UNKNOWN');
-          cat2.push(r.Item_Category2             || 'UNKNOWN');
-          cat3.push(r.Item_Category3             || 'UNKNOWN');
-          cat4.push(r.Item_Category4             || 'UNKNOWN');
-          cat5.push(r.Item_Category5             || 'UNKNOWN');
-          createdDates.push(fmtDate(r.Item_Created_Date));
-          lastActivityDates.push(fmtDate(r.Item_Last_Activity_Date));
-          totalCharges.push(charges);
-          costs.push(cost);
-          timeFrames.push(tf);
-          annualTurnovers.push(aat);
-          libraryQuantities.push(0);
+      const inserted = await insertLibraryRecords(client, TABLES.SEARCHTABLE, records, {
+        initialLibraryQuantity: 0,
+        onBatch: (progress) => {
+          job.progress = { phase: 'db-upload', inserted: progress.inserted, total: records.length };
         }
-
-        await client.query(
-          `INSERT INTO ${TABLES.SEARCHTABLE} (
-             item_library_code, item_barcode, item_call_number, item_collection,
-             item_type, item_status, catalog_title, catalog_author,
-             item_category1, item_category2, item_category3, item_category4, item_category5,
-             item_created_date, item_last_activity_date, item_legacy_total_charges,
-             item_price, time_frame, average_annual_turnover, library_quantity
-           )
-           SELECT * FROM UNNEST (
-             $1::text[],  $2::text[],  $3::text[],     $4::text[],  $5::text[],  $6::text[],
-             $7::text[],  $8::text[],  $9::text[],     $10::text[], $11::text[], $12::text[], $13::text[],
-             $14::date[], $15::date[], $16::integer[], $17::decimal[], $18::integer[], $19::decimal[], $20::integer[]
-           )`,
-          [
-            libraryCodes, barcodes, callNumbers, collections, types, statuses,
-            titles, authors, cat1, cat2, cat3, cat4, cat5,
-            createdDates, lastActivityDates, totalCharges, costs, timeFrames, annualTurnovers, libraryQuantities,
-          ]
-        );
-
-        inserted += batch.length;
-        job.progress = { phase: 'db-upload', inserted, total: records.length };
-      }
+      });
 
       job.progress = { phase: 'db-upload', step: 'library-quantity', inserted, total: records.length };
       await client.query(

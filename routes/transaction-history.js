@@ -8,24 +8,18 @@ module.exports = function(pool, TABLES, cache) {
     formatBarcodeForCsv,
     formatIsoDateForCsv
   } = require('../lib/stream-csv-export');
+  const {
+    ensureDatasetMetadataTable: ensureTransactionsMetadataTable,
+    writeDatasetMetadata,
+    normalizeTransactionRecord,
+    insertTransactionRecords
+  } = require('../lib/dataset-uploads');
   const router = express.Router();
 
   const TRANSACTIONS_METADATA_TABLE = 'dataset_sync_metadata';
   const TRANSACTIONS_METADATA_KEY = 'transactions';
   const TRANSACTIONS_UPLOAD_SESSION_TTL_MS = 15 * 60 * 1000;
   const activeTransactionsUploads = new Map();
-
-  async function ensureTransactionsMetadataTable(clientOrPool) {
-    await clientOrPool.query(`
-      CREATE TABLE IF NOT EXISTS ${TRANSACTIONS_METADATA_TABLE} (
-        dataset_key TEXT PRIMARY KEY,
-        last_updated TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        uploaded_by TEXT,
-        record_count INTEGER NOT NULL DEFAULT 0,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `);
-  }
 
   function clearTransactionHistoryCache() {
     try {
@@ -38,168 +32,6 @@ module.exports = function(pool, TABLES, cache) {
     } catch (error) {
       console.error('Failed clearing transaction-history cache keys:', error);
     }
-  }
-
-  function excelSerialToIsoDate(serial) {
-    const epoch = Date.UTC(1899, 11, 30);
-    const ms = Math.round(Number(serial) * 24 * 60 * 60 * 1000);
-    const date = new Date(epoch + ms);
-    if (Number.isNaN(date.getTime())) {
-      return '';
-    }
-
-    const year = date.getUTCFullYear();
-    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-    const day = String(date.getUTCDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-
-  function normalizeFieldName(field) {
-    return String(field || '')
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '');
-  }
-
-  function toIsoDateFromParts(year, month, day) {
-    const y = Number(year);
-    const m = Number(month);
-    const d = Number(day);
-
-    if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) {
-      return '';
-    }
-
-    if (m < 1 || m > 12 || d < 1 || d > 31) {
-      return '';
-    }
-
-    const date = new Date(Date.UTC(y, m - 1, d));
-    if (
-      Number.isNaN(date.getTime())
-      || date.getUTCFullYear() !== y
-      || date.getUTCMonth() !== m - 1
-      || date.getUTCDate() !== d
-    ) {
-      return '';
-    }
-
-    const mm = String(m).padStart(2, '0');
-    const dd = String(d).padStart(2, '0');
-    return `${y}-${mm}-${dd}`;
-  }
-
-  function normalizeTransactionDate(value) {
-    if (value === null || value === undefined) {
-      return '';
-    }
-
-    if (value instanceof Date) {
-      if (Number.isNaN(value.getTime())) {
-        return '';
-      }
-      return toIsoDateFromParts(value.getUTCFullYear(), value.getUTCMonth() + 1, value.getUTCDate());
-    }
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return excelSerialToIsoDate(value);
-    }
-
-    const text = String(value).trim();
-    if (!text) {
-      return '';
-    }
-
-    if (/^\d+(\.\d+)?$/.test(text)) {
-      return excelSerialToIsoDate(Number(text));
-    }
-
-    const isoMatch = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (isoMatch) {
-      return toIsoDateFromParts(isoMatch[1], isoMatch[2], isoMatch[3]);
-    }
-
-    const dayFirstMatch = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    if (dayFirstMatch) {
-      return toIsoDateFromParts(dayFirstMatch[3], dayFirstMatch[2], dayFirstMatch[1]);
-    }
-
-    const compactMatch = text.match(/^(\d{4})(\d{2})(\d{2})$/);
-    if (compactMatch) {
-      return toIsoDateFromParts(compactMatch[1], compactMatch[2], compactMatch[3]);
-    }
-
-    const isoDatePrefix = text.match(/^(\d{4})-(\d{2})-(\d{2})[T\s].*$/);
-    if (isoDatePrefix) {
-      return toIsoDateFromParts(isoDatePrefix[1], isoDatePrefix[2], isoDatePrefix[3]);
-    }
-
-    const parsedDate = new Date(text);
-    if (!Number.isNaN(parsedDate.getTime())) {
-      return toIsoDateFromParts(parsedDate.getUTCFullYear(), parsedDate.getUTCMonth() + 1, parsedDate.getUTCDate());
-    }
-
-    return '';
-  }
-
-  function normalizeTransactionRecord(record) {
-    if (!record || typeof record !== 'object') {
-      return null;
-    }
-
-    const availableFields = Object.keys(record);
-    const barcodeField = availableFields.find((field) => {
-      const normalized = normalizeFieldName(field);
-      return normalized === 'item_barcode' || normalized === 'barcode' || normalized.includes('barcode');
-    });
-
-    const statusField = availableFields.find((field) => {
-      const normalized = normalizeFieldName(field);
-      return normalized === 'trans_stat_desc' || normalized === 'status' || normalized.includes('trans_stat_desc') || normalized.includes('status');
-    });
-
-    const explicitDateField = availableFields.find((field) => {
-      const normalized = normalizeFieldName(field);
-      return normalized === 'trans_stat_date' || normalized === 'date';
-    });
-
-    const locationField = availableFields.find((field) => {
-      const normalized = normalizeFieldName(field);
-      return normalized === 'trans_stat_station_library'
-        || normalized.includes('station_library')
-        || normalized.includes('location');
-    });
-
-    let dateField = explicitDateField;
-    if (!dateField) {
-      const dateLikeFields = availableFields.filter((field) => {
-        const normalized = normalizeFieldName(field);
-        return normalized.includes('date') || normalized.includes('trans_stat');
-      });
-
-      dateField = dateLikeFields.find((field) => normalizeTransactionDate(record[field])) || null;
-    }
-
-    if (!barcodeField || !statusField || !dateField) {
-      return null;
-    }
-
-    const item_barcode = String(record[barcodeField] || '').trim();
-    const trans_stat_desc = String(record[statusField] || '').trim();
-    const trans_stat_date = normalizeTransactionDate(record[dateField]);
-    const trans_stat_station_library = locationField ? (String(record[locationField] || '').trim() || null) : null;
-
-    if (!item_barcode || !trans_stat_desc || !trans_stat_date) {
-      return null;
-    }
-
-    return {
-      item_barcode,
-      trans_stat_desc,
-      trans_stat_date,
-      trans_stat_station_library
-    };
   }
 
   async function clearTransactionsUploadSession(uploadSessionId, rollbackFirst = false) {
@@ -603,26 +435,7 @@ module.exports = function(pool, TABLES, cache) {
         client = session.client;
       }
 
-      const batchSize = 500;
-      let insertedCount = 0;
-
-      for (let index = 0; index < normalizedRecords.length; index += batchSize) {
-        const batch = normalizedRecords.slice(index, index + batchSize);
-        const barcodes = batch.map((row) => row.item_barcode);
-        const statuses = batch.map((row) => row.trans_stat_desc);
-        const dates = batch.map((row) => row.trans_stat_date);
-        const locations = batch.map((row) => row.trans_stat_station_library);
-
-        await client.query(
-          `
-            INSERT INTO transaction_history (item_barcode, trans_stat_desc, trans_stat_date, trans_stat_station_library)
-            SELECT * FROM UNNEST ($1::text[], $2::text[], $3::date[], $4::text[])
-          `,
-          [barcodes, statuses, dates, locations]
-        );
-
-        insertedCount += batch.length;
-      }
+      const insertedCount = await insertTransactionRecords(client, normalizedRecords);
 
       session.lastChunkIndex = normalizedChunkIndex;
       session.totalRecordsProcessed += insertedCount;
@@ -632,19 +445,7 @@ module.exports = function(pool, TABLES, cache) {
         const countResult = await client.query('SELECT COUNT(*)::int AS count FROM transaction_history');
         const tableRecordCount = countResult.rows[0].count;
 
-        await client.query(
-          `
-            INSERT INTO ${TRANSACTIONS_METADATA_TABLE} (dataset_key, last_updated, uploaded_by, record_count, updated_at)
-            VALUES ($1, NOW(), $2, $3, NOW())
-            ON CONFLICT (dataset_key)
-            DO UPDATE SET
-              last_updated = EXCLUDED.last_updated,
-              uploaded_by = EXCLUDED.uploaded_by,
-              record_count = EXCLUDED.record_count,
-              updated_at = EXCLUDED.updated_at
-          `,
-          [TRANSACTIONS_METADATA_KEY, session.uploadedBy, tableRecordCount]
-        );
+        await writeDatasetMetadata(client, TRANSACTIONS_METADATA_KEY, session.uploadedBy, tableRecordCount);
 
         await client.query('COMMIT');
         clearTransactionHistoryCache();

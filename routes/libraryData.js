@@ -9,6 +9,8 @@ const {
   formatIsoDateAsDmy
 } = require('../lib/stream-csv-export');
 
+const { insertLibraryRecords } = require('../lib/dataset-uploads');
+
 // --- CSV formatting for "Download entire table" -----------------------------
 // Mirrors the formatting the browser used when it built this file itself.
 
@@ -223,45 +225,6 @@ module.exports = function(pool, TABLES, cache) {
     }
   });
 
-  function parseDate(dateStr) {
-    if (!dateStr || dateStr === '') return null;
-
-    const trimmed = String(dateStr).trim();
-    if (!trimmed) return null;
-
-    // ISO dates and ISO datetimes, e.g. 2026-02-23 or 2026-02-23T00:00:00.000Z
-    const isoRegex = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s].+)?$/i;
-    if (isoRegex.test(trimmed)) {
-      const date = new Date(trimmed);
-      if (!isNaN(date.getTime())) {
-        return date;
-      }
-    }
-
-    // Legacy day-first format: 24/06/2024
-    const ddmmyyyyRegex = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
-    if (ddmmyyyyRegex.test(trimmed)) {
-      const [_, day, month, year] = ddmmyyyyRegex.exec(trimmed);
-      const dayNum = parseInt(day, 10);
-      const monthNum = parseInt(month, 10);
-      const yearNum = parseInt(year, 10);
-
-      if (dayNum >= 1 && dayNum <= 31 &&
-          monthNum >= 1 && monthNum <= 12 &&
-          yearNum >= 1900 && yearNum <= 2100) {
-        const date = new Date(yearNum, monthNum - 1, dayNum);
-        if (date.getFullYear() === yearNum &&
-            date.getMonth() === (monthNum - 1) &&
-            date.getDate() === dayNum) {
-          return date;
-        }
-      }
-    }
-
-    console.warn(`Failed to parse date: ${dateStr}`);
-    return null;
-  }
-  
  /**
  * POST /upload-csv
  * Uploads library data from CSV file and replaces existing data
@@ -302,174 +265,11 @@ router.post('/upload-csv', async (req, res) => {
         }
       }
       
-      // Use larger batches for better PostgreSQL performance
-      const batchSize = 200; // Increased from 25 to 200
-      let insertedCount = 0;
-      
-      // Process records in batches
-      for (let i = 0; i < records.length; i += batchSize) {
-        const batchStartTime = Date.now();
-        const batch = records.slice(i, i + batchSize);
-        const batchNum = Math.floor(i / batchSize) + 1;
-        
-        console.log(`Processing batch ${batchNum}/${Math.ceil(records.length/batchSize)} (${batch.length} records)`);
-        
-        // Prepare arrays for UNNEST batch insertion
-        const libraryCodes = [];
-        const barcodes = [];
-        const callNumbers = [];
-        const collections = [];
-        const types = [];
-        const statuses = [];
-        const titles = [];
-        const authors = [];
-        const categories1 = [];
-        const categories2 = [];
-        const categories3 = [];
-        const categories4 = [];
-        const categories5 = [];
-        const createdDates = [];
-        const lastActivityDates = [];
-        const totalCharges = [];
-        const costs = [];
-        const timeFrame = [];
-        const averageAnnualTurnover = [];
-        
-        // Process each record in batch
-        batch.forEach(record => {
-          // Format dates consistently
-          const formatDateToSql = (dateStr) => {
-            const date = parseDate(dateStr);
-            if (!date) {
-              console.warn(`Invalid date received: ${dateStr}`);
-              return null;
-            }
-            return date.toISOString().split('T')[0]; // YYYY-MM-DD format
-          };
-
-          // Calculate time frame in days
-    const calculateTimeFrame = (createdDateStr) => {
-      try {
-        const createdDate = parseDate(createdDateStr);
-        if (!createdDate) return 0;
-        const today = new Date();
-        const timeDifference = today.getTime() - createdDate.getTime();
-        const daysDifference = Math.floor(timeDifference / (1000 * 3600 * 24));
-        return daysDifference >= 0 ? daysDifference : 0; // Ensure non-negative
-      } catch (e) {
-        return 0; // Default to 0 if calculation fails
-      }
-    };
-
-    const calculateAverageAnnualTurnover = (totalCharges, timeFrameDays) => {
-      try {
-        if (!timeFrameDays || timeFrameDays === 0) {
-          return 0.00; // Avoid division by zero
+      const insertedCount = await insertLibraryRecords(router.uploadClient, TABLES.SEARCHTABLE, records, {
+        onBatch: ({ inserted, batchNumber, batchCount }) => {
+          console.log(`Batch ${batchNumber}/${batchCount} completed. Total inserted: ${inserted}`);
         }
-        
-        // Calculate charges per day, then multiply by 365 for annual rate
-        const chargesPerDay = totalCharges / timeFrameDays;
-        const annualTurnover = chargesPerDay * 365;
-        
-        // Round to 2 decimal places
-        return Math.round(annualTurnover * 100) / 100;
-      } catch (e) {
-        return 0.00; // Default to 0 if calculation fails
-      }
-    };
-          
-          // Parse charges safely
-          let charges = 0;
-          try {
-            charges = record.Item_Legacy_Total_Charges ? parseInt(record.Item_Legacy_Total_Charges) : 0;
-            if (isNaN(charges)) charges = 0;
-          } catch (e) {
-            charges = 0;
-          }
-
-          // Parse cost safely
-        let cost = 0.00;
-        try {
-          cost = record.Item_Price ? parseFloat(record.Item_Price) : 0.00;
-          if (isNaN(cost)) cost = 0.00;
-        } catch (e) {
-          cost = 0.00;
-        }
-
-        const timeFrameDays = calculateTimeFrame(record.Item_Created_Date);
-    const annualTurnover = calculateAverageAnnualTurnover(charges, timeFrameDays);
-          
-          // Add data to arrays
-          libraryCodes.push(record.Item_Library_Code || 'UNKNOWN');
-          barcodes.push(record.Item_Barcode || 'UNKNOWN');
-          callNumbers.push(record.Item_Call_Number || 'UNKNOWN');
-          collections.push(record.Item_Collection || 'UNKNOWN');
-          types.push(record.Item_Type || 'UNKNOWN');
-          statuses.push(record.Item_Status || 'UNKNOWN');
-          titles.push(record.Catalog_Title || null);
-          authors.push(record.Catalog_Author || null);
-          categories1.push(record.Item_Category1 || 'UNKNOWN');
-          categories2.push(record.Item_Category2 || 'UNKNOWN');
-          categories3.push(record.Item_Category3 || 'UNKNOWN');
-          categories4.push(record.Item_Category4 || 'UNKNOWN');
-          categories5.push(record.Item_Category5 || 'UNKNOWN');
-          createdDates.push(formatDateToSql(record.Item_Created_Date));
-          lastActivityDates.push(formatDateToSql(record.Item_Last_Activity_Date));
-          totalCharges.push(charges);
-          costs.push(cost);
-          timeFrame.push(timeFrameDays);
-          averageAnnualTurnover.push(annualTurnover); 
-        });
-        
-        // All columns needed for the INSERT statement (lowercase for PostgreSQL)
-        const allColumns = [
-          'item_library_code', 
-          'item_barcode',
-          'item_call_number',
-          'item_collection',
-          'item_type',
-          'item_status',
-          'catalog_title',
-          'catalog_author',
-          'item_category1',
-          'item_category2',
-          'item_category3',
-          'item_category4',
-          'item_category5',
-          'item_created_date',
-          'item_last_activity_date',
-          'item_legacy_total_charges',
-          'item_price' ,
-          'time_frame',
-          'average_annual_turnover'
-          
-        ].join(', ');
-        
-        // Use UNNEST for efficient bulk insert
-        const insertQuery = `
-          INSERT INTO ${TABLES.SEARCHTABLE} (${allColumns})
-          SELECT * FROM UNNEST (
-            $1::text[], $2::text[], $3::text[], $4::text[], $5::text[], 
-            $6::text[], $7::text[], $8::text[], $9::text[], $10::text[], 
-            $11::text[], $12::text[], $13::text[], $14::date[], $15::date[], $16::integer[], $17::decimal[], $18::integer[], $19::decimal[]
-          )
-        `;
-        
-        try {
-          await router.uploadClient.query(insertQuery, [
-            libraryCodes, barcodes, callNumbers, collections, types,
-            statuses, titles, authors, categories1, categories2,
-            categories3, categories4, categories5, createdDates, lastActivityDates, totalCharges, costs, timeFrame, averageAnnualTurnover
-          ]);
-          
-          insertedCount += batch.length;
-          const batchTime = Date.now() - batchStartTime;
-          console.log(`Batch ${batchNum} completed in ${batchTime}ms. Total inserted: ${insertedCount}`);
-        } catch (err) {
-          console.error('Batch insert error:', err);
-          throw err;
-        }
-      }
+      });
       
       // Only commit and clean up on the last chunk
       if (isLastChunk) {

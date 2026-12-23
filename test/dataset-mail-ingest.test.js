@@ -1,0 +1,265 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const {
+  readIngestConfig,
+  checkSenderAuthentication,
+  createDatasetMailIngest
+} = require('../lib/dataset-mail-ingest');
+
+const TABLES = { SEARCHTABLE: 'bookdatadev', ISBNTABLE: 'isbndata' };
+const INTERNAL = [{ name: 'X-MS-Exchange-Organization-AuthAs', value: 'Internal' }];
+const ISBN_CSV = Buffer.from('Bib_Marc_ISBN,Item_Barcode,Catalog_Flex_Id\n9780007441556,30001,a1\n9780007441557,30002,a2\n');
+const quiet = { log() {}, warn() {}, error() {} };
+
+function config(overrides = {}) {
+  return {
+    ...readIngestConfig({
+      INGEST_ENABLED: 'true',
+      INGEST_MAILBOX: 'ingest@example.org',
+      INGEST_ALLOWED_SENDERS: 'lms@example.org'
+    }),
+    ...overrides
+  };
+}
+
+function message(overrides = {}) {
+  return {
+    id: 'm1',
+    internetMessageId: '<m1@example.org>',
+    subject: 'Weekly ISBN report',
+    from: { emailAddress: { address: 'LMS@example.org' } },
+    receivedDateTime: '2026-12-23T01:00:00Z',
+    headers: INTERNAL,
+    attachments: [{ id: 'a1', name: 'weekly_isbn.csv', isInline: false, content: ISBN_CSV }],
+    ...overrides
+  };
+}
+
+function fakeMail(messages) {
+  const calls = { moved: [], sent: [], listedFor: [] };
+  return {
+    calls,
+    listUnreadFrom: async (sender) => { calls.listedFor.push(sender); return messages; },
+    getHeaders: async (id) => messages.find((m) => m.id === id).headers,
+    listAttachments: async (id) => messages.find((m) => m.id === id).attachments,
+    downloadAttachment: async (id, attachmentId) => {
+      const attachment = messages.find((m) => m.id === id).attachments.find((a) => a.id === attachmentId);
+      if (attachment.downloadError) throw new Error(attachment.downloadError);
+      return attachment.content;
+    },
+    moveMessage: async (id, folder) => { calls.moved.push({ id, folder }); },
+    sendMail: async (mail) => { calls.sent.push(mail); }
+  };
+}
+
+// Fake database: remembers ingest log rows and answers the queries the ingest makes.
+function fakeDb({ tableCount = 0, locked = true, logRows = [] } = {}) {
+  const queries = [];
+  const log = [...logRows];
+  const query = async (sql, params = []) => {
+    queries.push({ sql, params });
+    if (sql.includes('pg_try_advisory_lock')) return { rows: [{ locked }] };
+    if (sql.includes('INSERT INTO dataset_ingest_log')) {
+      log.push({ internet_message_id: params[1], file_name: params[5], file_sha256: params[6], dataset_kind: params[7], status: params[8], detail: params[9], rows_loaded: params[10] });
+      return { rows: [] };
+    }
+    if (sql.includes('FROM dataset_ingest_log WHERE file_sha256')) {
+      const hit = log.find((row) => row.file_sha256 === params[0] && row.status === 'loaded');
+      return { rows: hit ? [{ created_at: '2026-12-16T01:00:00Z' }] : [] };
+    }
+    if (sql.includes('FROM dataset_ingest_log WHERE internet_message_id')) {
+      return { rows: [{ count: log.filter((row) => row.internet_message_id === params[0] && row.status === 'error').length }] };
+    }
+    if (sql.includes('SELECT COUNT(*)')) return { rows: [{ count: tableCount }] };
+    return { rows: [] };
+  };
+  const pool = { query, connect: async () => ({ query, release() {} }) };
+  return { pool, queries, log, ran: (text) => queries.some((q) => q.sql.includes(text)) };
+}
+
+function build({ messages, db = fakeDb(), overrides = {}, startLibraryPipeline } = {}) {
+  const mail = fakeMail(messages);
+  const ingest = createDatasetMailIngest({
+    pool: db.pool, tables: TABLES, cache: null, mail, config: config(overrides), startLibraryPipeline, logger: quiet
+  });
+  return { ingest, mail, db };
+}
+
+test('config: senders are lower-cased, the mailbox is never its own sender, notifications default to the mailbox', () => {
+  const parsed = readIngestConfig({
+    INGEST_ENABLED: 'TRUE',
+    INGEST_MAILBOX: 'Ingest@Example.org',
+    INGEST_ALLOWED_SENDERS: ' LMS@example.org , ingest@example.org ,'
+  });
+  assert.equal(parsed.enabled, true);
+  assert.deepEqual(parsed.allowedSenders, ['lms@example.org']);
+  assert.deepEqual(parsed.notifyTo, ['ingest@example.org']);
+  assert.equal(parsed.pollMinutes, 5);
+  assert.equal(parsed.requireSenderAuthentication, true);
+  assert.equal(readIngestConfig({}).enabled, false);
+});
+
+test('sender authentication: internal, DMARC and composite passes are accepted, failures are not', () => {
+  assert.equal(checkSenderAuthentication(INTERNAL).ok, true);
+  assert.equal(checkSenderAuthentication([{ name: 'Authentication-Results', value: 'spf=pass; dkim=pass; dmarc=pass action=none' }]).ok, true);
+  assert.equal(checkSenderAuthentication([{ name: 'Authentication-Results', value: 'spf=fail; dmarc=none; compauth=pass reason=109' }]).ok, true);
+
+  const failed = checkSenderAuthentication([{ name: 'Authentication-Results', value: 'spf=fail; dkim=none; dmarc=fail action=oreject; compauth=fail' }]);
+  assert.equal(failed.ok, false);
+  assert.match(failed.reason, /dmarc=fail/);
+  assert.equal(checkSenderAuthentication([]).ok, false);
+  assert.equal(checkSenderAuthentication([{ name: 'X-MS-Exchange-Organization-AuthAs', value: 'Anonymous' }]).ok, false);
+});
+
+test('a valid file is loaded, logged, filed under Processed and reported', async () => {
+  const { ingest, mail, db } = build({ messages: [message()] });
+  const run = await ingest.pollOnce();
+
+  assert.equal(run.error, null);
+  assert.deepEqual(mail.calls.listedFor, ['lms@example.org']);
+  assert.equal(db.ran('TRUNCATE TABLE isbndata'), true);
+  assert.equal(db.ran('INSERT INTO isbndata'), true);
+
+  const metadata = db.queries.find((q) => q.sql.includes('dataset_sync_metadata') && q.sql.includes('ON CONFLICT'));
+  assert.equal(metadata.params[1], 'email:lms@example.org');
+
+  assert.equal(db.log.length, 1);
+  assert.equal(db.log[0].status, 'loaded');
+  assert.equal(db.log[0].dataset_kind, 'isbn');
+  assert.equal(db.log[0].rows_loaded, 2);
+  assert.match(db.log[0].file_sha256, /^[0-9a-f]{64}$/);
+
+  assert.deepEqual(mail.calls.moved, [{ id: 'm1', folder: 'Ingest Processed' }]);
+  assert.equal(mail.calls.sent.length, 1);
+  assert.deepEqual(mail.calls.sent[0].to, ['ingest@example.org']);
+  assert.match(mail.calls.sent[0].subject, /^\[Dataset ingest\] Loaded: Weekly ISBN report/);
+  assert.match(mail.calls.sent[0].text, /LOADED\s+weekly_isbn\.csv: 2 rows replaced isbn/);
+});
+
+test('dry run reports what would happen and changes nothing', async () => {
+  const { ingest, mail, db } = build({ messages: [message()] });
+  const run = await ingest.pollOnce({ dryRun: true });
+
+  assert.equal(run.dryRun, true);
+  assert.equal(run.messages[0].results[0].status, 'dry-run');
+  assert.equal(run.messages[0].results[0].kind, 'isbn');
+  assert.equal(run.messages[0].results[0].rowsLoaded, 2);
+  assert.equal(db.queries.length, 0);
+  assert.deepEqual(mail.calls.moved, []);
+  assert.deepEqual(mail.calls.sent, []);
+});
+
+test('the same file is not loaded twice', async () => {
+  const db = fakeDb();
+  const first = build({ messages: [message()], db });
+  await first.ingest.pollOnce();
+
+  const second = build({ messages: [message({ id: 'm2', internetMessageId: '<m2@example.org>' })], db });
+  const before = db.queries.length;
+  const run = await second.ingest.pollOnce();
+
+  assert.equal(run.messages[0].results[0].status, 'duplicate');
+  assert.equal(db.queries.slice(before).some((q) => q.sql.includes('TRUNCATE')), false);
+  assert.deepEqual(second.mail.calls.moved, [{ id: 'm2', folder: 'Ingest Processed' }]);
+  assert.match(second.mail.calls.sent[0].text, /SKIPPED\s+weekly_isbn\.csv: identical to a file already loaded on 2026-12-16/);
+});
+
+test('a file that fails the row-count check is rejected, filed under Failed and reported', async () => {
+  const { ingest, mail, db } = build({ messages: [message()], db: fakeDb({ tableCount: 1000 }) });
+  await ingest.pollOnce();
+
+  assert.equal(db.ran('TRUNCATE'), false);
+  assert.equal(db.log[0].status, 'rejected');
+  assert.match(db.log[0].detail, /2 rows but isbndata currently holds 1000/);
+  assert.deepEqual(mail.calls.moved, [{ id: 'm1', folder: 'Ingest Failed' }]);
+  assert.match(mail.calls.sent[0].subject, /Not loaded/);
+});
+
+test('an unrecognised file and a message with no data file are rejected', async () => {
+  const unknown = message({ attachments: [{ id: 'a1', name: 'report.csv', isInline: false, content: Buffer.from('Name,Email\nx,y\n') }] });
+  const noFile = message({
+    id: 'm2', internetMessageId: '<m2@example.org>',
+    attachments: [{ id: 'a1', name: 'logo.png', isInline: true, content: Buffer.from('x') }, { id: 'a2', name: 'notes.pdf', isInline: false, content: Buffer.from('x') }]
+  });
+  const { ingest, mail, db } = build({ messages: [unknown, noFile] });
+  await ingest.pollOnce();
+
+  assert.match(db.log[0].detail, /do not match any known dataset/);
+  assert.match(db.log[1].detail, /No csv, xlsx, xls attachment found/);
+  assert.deepEqual(mail.calls.moved.map((move) => move.folder), ['Ingest Failed', 'Ingest Failed']);
+});
+
+test('a message whose sender cannot be verified is rejected without reading its attachments', async () => {
+  const spoofed = message({ headers: [{ name: 'Authentication-Results', value: 'spf=fail; dmarc=fail; compauth=fail' }] });
+  const { ingest, mail, db } = build({ messages: [spoofed] });
+  let downloaded = false;
+  mail.downloadAttachment = async () => { downloaded = true; return ISBN_CSV; };
+  await ingest.pollOnce();
+
+  assert.equal(downloaded, false);
+  assert.equal(db.ran('TRUNCATE'), false);
+  assert.match(db.log[0].detail, /Sender could not be verified/);
+  assert.deepEqual(mail.calls.moved, [{ id: 'm1', folder: 'Ingest Failed' }]);
+});
+
+test('one message with a good and a bad file loads the good one and is filed under Failed', async () => {
+  const mixed = message({ attachments: [
+    { id: 'a1', name: 'weekly_isbn.csv', isInline: false, content: ISBN_CSV },
+    { id: 'a2', name: 'other.csv', isInline: false, content: Buffer.from('Name,Email\nx,y\n') }
+  ] });
+  const { ingest, mail, db } = build({ messages: [mixed] });
+  await ingest.pollOnce();
+
+  assert.deepEqual(db.log.map((row) => row.status), ['loaded', 'rejected']);
+  assert.deepEqual(mail.calls.moved, [{ id: 'm1', folder: 'Ingest Failed' }]);
+  assert.match(mail.calls.sent[0].subject, /Partly loaded/);
+});
+
+test('a transient failure leaves the message for a retry, then gives up on the third attempt', async () => {
+  const flaky = message({ attachments: [{ id: 'a1', name: 'weekly_isbn.csv', isInline: false, downloadError: 'mail service unavailable' }] });
+  const db = fakeDb();
+
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const { ingest, mail } = build({ messages: [flaky], db });
+    const run = await ingest.pollOnce();
+    assert.equal(run.messages[0].willRetry, true);
+    assert.deepEqual(mail.calls.moved, []);
+    assert.deepEqual(mail.calls.sent, []);
+  }
+
+  const { ingest, mail } = build({ messages: [flaky], db });
+  await ingest.pollOnce();
+  assert.equal(db.log.filter((row) => row.status === 'error').length, 3);
+  assert.deepEqual(mail.calls.moved, [{ id: 'm1', folder: 'Ingest Failed' }]);
+  assert.match(mail.calls.sent[0].text, /gave up after 3 attempts/);
+});
+
+test('a library file starts the classification pipeline after loading', async () => {
+  const headers = ['Item_Library_Code', 'Item_Barcode', 'Item_Call_Number', 'Item_Collection', 'Item_Type', 'Item_Status',
+    'Item_Category1', 'Item_Category2', 'Item_Category3', 'Item_Category4', 'Item_Category5',
+    'Item_Created_Date', 'Item_Last_Activity_Date', 'Item_Legacy_Total_Charges'];
+  const csv = Buffer.from(`${headers.join(',')}\nCEN,30001,F SMI,AF,BOOK,Available,A,B,C,D,E,24/06/2024,01/11/2026,12\n`);
+  let started = 0;
+  const { ingest, mail, db } = build({
+    messages: [message({ subject: 'Daily items', attachments: [{ id: 'a1', name: 'bookdata.csv', isInline: false, content: csv }] })],
+    startLibraryPipeline: async () => { started += 1; return 'lib-update-1'; }
+  });
+  await ingest.pollOnce();
+
+  assert.equal(started, 1);
+  assert.equal(db.ran('INSERT INTO bookdatadev'), true);
+  assert.equal(db.log[0].dataset_kind, 'library');
+  assert.match(mail.calls.sent[0].text, /1 rows replaced library\. Classification started \(job lib-update-1\)/);
+});
+
+test('polling is skipped when another instance holds the lock or settings are missing', async () => {
+  const locked = build({ messages: [message()], db: fakeDb({ locked: false }) });
+  const run = await locked.ingest.pollOnce();
+  assert.equal(run.skipped, 'another instance is polling');
+  assert.deepEqual(locked.mail.calls.listedFor, []);
+
+  const unconfigured = build({ messages: [message()], overrides: { allowedSenders: [] } });
+  const skipped = await unconfigured.ingest.pollOnce();
+  assert.match(skipped.skipped, /INGEST_ALLOWED_SENDERS is not set/);
+  assert.equal(unconfigured.ingest.start(), false);
+});

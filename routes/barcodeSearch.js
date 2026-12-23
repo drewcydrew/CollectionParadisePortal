@@ -5,6 +5,12 @@ const {
   escapeCsvValue,
   formatBarcodeForCsv
 } = require('../lib/stream-csv-export');
+const {
+  ensureDatasetMetadataTable: ensureSubjectsMetadataTable,
+  writeDatasetMetadata,
+  normalizeSubjectRecord,
+  insertSubjectRecords
+} = require('../lib/dataset-uploads');
 const router = express.Router();
 
 module.exports = function(pool, TABLES, cache) {
@@ -200,18 +206,6 @@ module.exports = function(pool, TABLES, cache) {
     });
   });
 
-  async function ensureSubjectsMetadataTable(clientOrPool) {
-    await clientOrPool.query(`
-      CREATE TABLE IF NOT EXISTS ${SUBJECTS_METADATA_TABLE} (
-        dataset_key TEXT PRIMARY KEY,
-        last_updated TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        uploaded_by TEXT,
-        record_count INTEGER NOT NULL DEFAULT 0,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `);
-  }
-
   function clearBarcodeSearchCache() {
     try {
       const keys = cache.keys().filter((key) => key.startsWith('barcodesearch_'));
@@ -221,39 +215,6 @@ module.exports = function(pool, TABLES, cache) {
     } catch (error) {
       console.error('Failed clearing barcodesearch cache keys:', error);
     }
-  }
-
-  function normalizeSubjectRecord(record) {
-    if (!record || typeof record !== 'object') {
-      return null;
-    }
-
-    const availableFields = Object.keys(record);
-    const barcodeField = availableFields.find((field) => {
-      const lower = field.toLowerCase();
-      return lower === 'item_barcode' || lower === 'barcode' || lower.includes('barcode');
-    });
-
-    const subjectField = availableFields.find((field) => {
-      const lower = field.toLowerCase();
-      return lower === 'subject' || lower.includes('subject');
-    });
-
-    if (!barcodeField || !subjectField) {
-      return null;
-    }
-
-    const itemBarcode = String(record[barcodeField] || '').trim();
-    const subject = String(record[subjectField] || '').trim();
-
-    if (!itemBarcode && !subject) {
-      return null;
-    }
-
-    return {
-      item_barcode: itemBarcode || 'UNKNOWN',
-      subject: subject || 'UNKNOWN'
-    };
   }
 
   async function clearSubjectsUploadSession(uploadSessionId, rollbackFirst = false) {
@@ -492,43 +453,14 @@ module.exports = function(pool, TABLES, cache) {
         client = session.client;
       }
 
-      const batchSize = 500;
-      let insertedCount = 0;
-
-      for (let index = 0; index < normalizedRecords.length; index += batchSize) {
-        const batch = normalizedRecords.slice(index, index + batchSize);
-        const barcodes = batch.map((row) => row.item_barcode);
-        const subjects = batch.map((row) => row.subject);
-
-        await client.query(
-          `
-            INSERT INTO barcodesearch (item_barcode, subject)
-            SELECT * FROM UNNEST ($1::text[], $2::text[])
-          `,
-          [barcodes, subjects]
-        );
-
-        insertedCount += batch.length;
-      }
+      const insertedCount = await insertSubjectRecords(client, normalizedRecords);
 
       session.lastChunkIndex = normalizedChunkIndex;
       session.totalRecordsProcessed += insertedCount;
       session.lastActivityAt = Date.now();
 
       if (isLastChunk) {
-        await client.query(
-          `
-            INSERT INTO ${SUBJECTS_METADATA_TABLE} (dataset_key, last_updated, uploaded_by, record_count, updated_at)
-            VALUES ($1, NOW(), $2, $3, NOW())
-            ON CONFLICT (dataset_key)
-            DO UPDATE SET
-              last_updated = EXCLUDED.last_updated,
-              uploaded_by = EXCLUDED.uploaded_by,
-              record_count = EXCLUDED.record_count,
-              updated_at = EXCLUDED.updated_at
-          `,
-          [SUBJECTS_METADATA_KEY, session.uploadedBy, session.totalRecordsProcessed]
-        );
+        await writeDatasetMetadata(client, SUBJECTS_METADATA_KEY, session.uploadedBy, session.totalRecordsProcessed);
 
         await client.query('COMMIT');
         clearBarcodeSearchCache();
