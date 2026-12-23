@@ -266,3 +266,34 @@ test('the library-name check is skipped for an empty table, a table with no name
   await loadDataset(allowed.pool, 'library', libraryRecords(3, 'Anywhere'), { tables: TABLES, allowNewLibraries: true });
   assert.equal(allowed.ran('COMMIT'), true);
 });
+
+test('checkDataset reports a passing library file with barcode notes, using only SELECT statements', async () => {
+  const { checkDataset } = require('../lib/dataset-uploads');
+  const db = fakePool({ counts: [10, 10, 0, 8], libraries: ['Sunbury Library'] });
+  const records = libraryRecords(10, 'Sunbury Library').map((r, i) => (i < 4 ? { ...r, Item_Barcode: ` ${r.Item_Barcode}` } : r));
+  const report = await checkDataset(db.pool, 'library', records, { tables: TABLES });
+
+  assert.equal(report.wouldLoad, true);
+  assert.equal(report.rejection, null);
+  assert.equal(report.previousCount, 10);
+  assert.deepEqual(report.barcodes, { inFile: 10, sharedWithTable: 8, spacedInFile: 4, spacedInTable: 0 });
+  assert.match(report.notes.join('; '), /8 of the table's 10 items are in the file/);
+  assert.match(report.notes.join('; '), /4 barcodes in the file have surrounding spaces/);
+  assert.equal(db.queries.every((q) => /^\s*SELECT/i.test(q.sql)), true);
+  assert.equal(db.releasedCount(), 1);
+});
+
+test('checkDataset reports the rejection a load would raise, and warns about spaced barcodes in the table', async () => {
+  const { checkDataset } = require('../lib/dataset-uploads');
+  const unknown = fakePool({ counts: [10, 10, 7, 0], libraries: ['Sunbury Library'] });
+  const report = await checkDataset(unknown.pool, 'library', libraryRecords(10, 'Fitzroy Library'), { tables: TABLES });
+  assert.equal(report.wouldLoad, false);
+  assert.equal(report.rejection.code, 'unknown-libraries');
+  assert.match(report.notes.join('; '), /WARNING: the table stores 7 barcodes with surrounding spaces/);
+  assert.equal(unknown.ran('TRUNCATE'), false);
+
+  const small = fakePool({ counts: [1000] });
+  const few = await checkDataset(small.pool, 'isbn', isbnRecords(10), { tables: TABLES });
+  assert.equal(few.rejection.code, 'too-few-rows');
+  assert.deepEqual(few.notes, []);
+});

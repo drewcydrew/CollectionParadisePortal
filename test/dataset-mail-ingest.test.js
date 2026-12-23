@@ -144,7 +144,9 @@ test('dry run reports what would happen and changes nothing', async () => {
   assert.equal(run.messages[0].results[0].status, 'dry-run');
   assert.equal(run.messages[0].results[0].kind, 'isbn');
   assert.equal(run.messages[0].results[0].rowsLoaded, 2);
-  assert.equal(db.queries.length, 0);
+  assert.equal(run.messages[0].results[0].wouldLoad, true);
+  assert.match(run.messages[0].results[0].detail, /^Would load: passes the checks against isbndata/);
+  assert.equal(db.queries.every((q) => /^\s*SELECT/i.test(q.sql)), true);
   assert.deepEqual(mail.calls.moved, []);
   assert.deepEqual(mail.calls.sent, []);
 });
@@ -262,4 +264,38 @@ test('polling is skipped when another instance holds the lock or settings are mi
   const skipped = await unconfigured.ingest.pollOnce();
   assert.match(skipped.skipped, /INGEST_ALLOWED_SENDERS is not set/);
   assert.equal(unconfigured.ingest.start(), false);
+});
+
+test('dry run says when a real load would be rejected or skipped, still changing nothing', async () => {
+  const tooFew = build({ messages: [message()], db: fakeDb({ tableCount: 1000 }) });
+  const rejected = (await tooFew.ingest.pollOnce({ dryRun: true })).messages[0].results[0];
+  assert.equal(rejected.status, 'dry-run');
+  assert.equal(rejected.wouldLoad, false);
+  assert.equal(rejected.currentRows, 1000);
+  assert.match(rejected.detail, /^Would be rejected: The file has 2 rows but isbndata currently holds 1000/);
+  assert.equal(tooFew.db.queries.every((q) => /^\s*SELECT/i.test(q.sql)), true);
+  assert.deepEqual(tooFew.mail.calls.moved, []);
+
+  const first = build({ messages: [message()] });
+  await first.ingest.pollOnce();
+  const again = createDatasetMailIngest({
+    pool: first.db.pool, tables: TABLES, cache: null, mail: fakeMail([message()]), config: config(), logger: quiet
+  });
+  const skipped = (await again.pollOnce({ dryRun: true })).messages[0].results[0];
+  assert.equal(skipped.wouldLoad, false);
+  assert.match(skipped.detail, /^Would be skipped: identical to a file already loaded on 2026-12-16/);
+});
+
+test('dry run still reports the file when the database cannot be asked', async () => {
+  const mail = fakeMail([message()]);
+  const noDb = createDatasetMailIngest({ pool: null, tables: TABLES, cache: null, mail, config: config(), logger: quiet });
+  const withoutDb = (await noDb.pollOnce({ dryRun: true })).messages[0].results[0];
+  assert.equal(withoutDb.status, 'dry-run');
+  assert.equal(withoutDb.wouldLoad, null);
+
+  const broken = { query: async () => { throw new Error('connection refused'); }, connect: async () => { throw new Error('connection refused'); } };
+  const down = createDatasetMailIngest({ pool: broken, tables: TABLES, cache: null, mail, config: config(), logger: quiet });
+  const result = (await down.pollOnce({ dryRun: true })).messages[0].results[0];
+  assert.equal(result.wouldLoad, null);
+  assert.match(result.detail, /could not be run: connection refused/);
 });
