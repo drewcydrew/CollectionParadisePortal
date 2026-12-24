@@ -66,7 +66,7 @@ for (const bookType of ['xlsx', 'xls']) {
       ['empty-anchor', '', ''],
       ['empty-anchor-next', '', ''],
       ['other-barcode', 'other-isbn', 'flex'],
-      ['other-barcode-2', '', '']
+      ['other-barcode-2', '', 'flex']
     ]);
   });
 }
@@ -90,7 +90,7 @@ test('merge expansion respects physical row positions and preserves existing val
   ]);
 });
 
-test('only vertical ISBN data merges are expanded on an offset worksheet', () => {
+test('only merges down a single column are expanded on an offset worksheet', () => {
   const worksheet = XLSX.utils.aoa_to_sheet([]);
   XLSX.utils.sheet_add_aoa(worksheet, [
     ['Barcode', 'ISBN', 'Other'],
@@ -103,11 +103,12 @@ test('only vertical ISBN data merges are expanded on an offset worksheet', () =>
   worksheet['!merges'] = ['C2:D2', 'B3:B4', 'C3:D4', 'C5:C6']
     .map(range => XLSX.utils.decode_range(range));
   const parsed = context.parseIsbnWorksheet(worksheet);
-  assert.equal(parsed[1].Barcode, undefined);
+  assert.equal(parsed[1].Barcode, 'first');
   assert.equal(parsed[1].ISBN, undefined);
   const normalized = plain(context.normalizeIsbnRecords(parsed).normalizedRecords);
   assert.deepEqual(normalized.map(row => [row.item_barcode, row.bib_marc_isbn]), [
     ['first', 'horizontal'],
+    ['first', ''],
     ['third', 'vertical'],
     ['fourth', 'vertical']
   ]);
@@ -120,4 +121,24 @@ test('unmerged Excel and CSV uploads leave blank ISBNs unchanged', async () => {
   const normalize = records => plain(context.normalizeIsbnRecords(records).normalizedRecords);
   assert.deepEqual(normalize(excel), normalize(csv));
   assert.deepEqual(normalize(excel).map(row => row.bib_marc_isbn), ['one', '']);
+});
+
+test('an item barcode and flex ID merged down beside several ISBNs reach every row', () => {
+  const worksheet = XLSX.utils.aoa_to_sheet([
+    ['Item_Barcode', 'Catalog_Flex_Id', 'Bib_Marc_ISBN'],
+    ['1054603-186001', 'i9781405089456', '9780230706477 (paperback)'],
+    [null, null, '9780330532518'],
+    [null, null, '9781405089456 (hardback)'],
+    ['11003401', 'i9780522841855', '9780522841855'],
+    [null, null, '9780522842197']
+  ]);
+  worksheet['!merges'] = ['A2:A4', 'B2:B4', 'A5:A6', 'B5:B6'].map(range => XLSX.utils.decode_range(range));
+  const normalized = plain(context.normalizeIsbnRecords(context.parseIsbnWorksheet(worksheet)).normalizedRecords);
+  assert.deepEqual(normalized.map(row => [row.item_barcode, row.catalog_flex_id, row.bib_marc_isbn]), [
+    ['1054603-186001', 'i9781405089456', '9780230706477 (paperback)'],
+    ['1054603-186001', 'i9781405089456', '9780330532518'],
+    ['1054603-186001', 'i9781405089456', '9781405089456 (hardback)'],
+    ['11003401', 'i9780522841855', '9780522841855'],
+    ['11003401', 'i9780522841855', '9780522842197']
+  ]);
 });

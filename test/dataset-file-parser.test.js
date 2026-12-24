@@ -120,7 +120,7 @@ test('isbn csv and xlsx give the same rows', () => {
 });
 
 for (const bookType of ['xlsx', 'xls']) {
-  test(`${bookType}: a vertically merged ISBN applies to every row of the merge and no further`, () => {
+  test(`${bookType}: a value merged down a column applies to every row of the merge and no further`, () => {
     const report = inspectDatasetFile(workbook([
       ['Bib_Marc_ISBN', 'Item_Barcode', 'Catalog_Flex_Id'],
       ['978-0-00-744155-6', 'b1'],
@@ -140,7 +140,7 @@ for (const bookType of ['xlsx', 'xls']) {
       ['b4', 'standalone', ''],
       ['unmerged-blank', '', ''],
       ['b6', 'other', 'flex'],
-      ['b7', '', '']
+      ['b7', '', 'flex']
     ]);
   });
 }
@@ -156,10 +156,11 @@ test('merged ISBNs are filled on a sheet that does not start at A1', () => {
 
   assert.deepEqual(report.records.map((row) => [row.item_barcode, row.bib_marc_isbn]), [
     ['first', 'horizontal'],
+    ['first', ''],
     ['third', 'vertical'],
     ['fourth', 'vertical']
   ]);
-  assert.equal(report.skippedRows, 1);
+  assert.equal(report.skippedRows, 0);
 });
 
 test('subjects file: blank rows are dropped and blanks become UNKNOWN', () => {
@@ -211,4 +212,41 @@ test('a file with headings and no usable rows is refused', () => {
   const report = inspectDatasetFile(csv(['item_barcode,subject', ',']), 'subjects.csv');
   assert.equal(report.ok, false);
   assert.match(report.reason, /No valid subjects rows/);
+});
+
+test('an item barcode and flex ID merged down beside several ISBNs reach every row', () => {
+  // The layout the LMS report uses: one item, its barcode and flex ID shown once.
+  const report = inspectDatasetFile(workbook([
+    ['Item_Barcode', 'Catalog_Flex_Id', 'Bib_Marc_ISBN'],
+    ['1054603-186001', 'i9781405089456', '9780230706477 (paperback)'],
+    [null, null, '9780330532518'],
+    [null, null, '9781405089456 (hardback)'],
+    ['108695-82001', 'i9781876485078', '9781876485283'],
+    ['11003401', 'i9780522841855', '9780522841855'],
+    [null, null, '9780522842197']
+  ], { merges: ['A2:A4', 'B2:B4', 'A6:A7', 'B6:B7'] }), 'item report - isbns.xlsx');
+
+  assert.equal(report.kind, 'isbn');
+  assert.deepEqual(report.records.map((row) => [row.item_barcode, row.catalog_flex_id, row.bib_marc_isbn]), [
+    ['1054603-186001', 'i9781405089456', '9780230706477 (paperback)'],
+    ['1054603-186001', 'i9781405089456', '9780330532518'],
+    ['1054603-186001', 'i9781405089456', '9781405089456 (hardback)'],
+    ['108695-82001', 'i9781876485078', '9781876485283'],
+    ['11003401', 'i9780522841855', '9780522841855'],
+    ['11003401', 'i9780522841855', '9780522842197']
+  ]);
+});
+
+test('a barcode merged down beside several subjects reaches every row', () => {
+  const report = inspectDatasetFile(workbook([
+    ['Item_Barcode', 'Subject'],
+    ['30001', 'Dogs -- Fiction'],
+    [null, 'Friendship -- Fiction'],
+    ['30002', 'Cooking']
+  ], { merges: ['A2:A3'] }), 'item report - subjects.xlsx');
+
+  assert.equal(report.kind, 'subjects');
+  assert.deepEqual(report.records.map((row) => [row.item_barcode, row.subject]), [
+    ['30001', 'Dogs -- Fiction'], ['30001', 'Friendship -- Fiction'], ['30002', 'Cooking']
+  ]);
 });

@@ -322,15 +322,16 @@ function parseIsbnWorksheet(worksheet) {
   const recordRows = new Set(records.map((record) => record.__rowNum__));
   let filled = false;
   worksheet['!merges'].forEach((merge) => {
-    if (merge.s.c !== isbnColumn || merge.e.c !== isbnColumn ||
-        merge.s.r <= range.s.r || merge.e.r <= merge.s.r) return;
+    // Any value merged down one column: an ISBN, or an item's barcode and
+    // flex ID shown once beside each of its ISBNs.
+    if (merge.s.c !== merge.e.c || merge.s.r <= range.s.r || merge.e.r <= merge.s.r) return;
 
     const anchor = worksheet[XLSX.utils.encode_cell(merge.s)];
     if (!anchor || anchor.t === 'e' || anchor.v == null || String(anchor.v).trim() === '') return;
 
     for (let row = merge.s.r + 1; row <= Math.min(merge.e.r, range.e.r); row += 1) {
       if (!recordRows.has(row)) continue;
-      const address = XLSX.utils.encode_cell({ r: row, c: isbnColumn });
+      const address = XLSX.utils.encode_cell({ r: row, c: merge.s.c });
       const cell = worksheet[address];
       if (cell && cell.v != null && String(cell.v).trim() !== '') continue;
       worksheet[address] = { ...anchor };
